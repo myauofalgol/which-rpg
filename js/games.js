@@ -39,7 +39,7 @@
  */
 window.RPG_DATA = {
   updated: "December 2026",
-  version: "0.15.16",
+  version: "0.15.17",
 
   platforms: [
     { key: "pc", label: "PC", short: "PC", coverage: "living", era: 1980 },
