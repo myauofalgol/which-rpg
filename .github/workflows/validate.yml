@@ -7,8 +7,10 @@
 # file in js/ and validates the catalogue's data, failing the run if either
 # check finds a problem.
 #
-# Pull requests only: pushes to main are covered by the version bump workflow,
-# which runs the same checks and must succeed before Deploy will publish.
+# Pull requests that touch the pages, JavaScript or scripts run here. Pushes to
+# main that touch scripts/ run here too; pushes to main that touch the site are
+# covered by the version bump workflow, which runs the same checks and must
+# succeed before Deploy will publish.
 name: Validate
 
 on:
@@ -18,6 +20,10 @@ on:
       - "scripts/**"
       - "index.html"
       - "catalogue.html"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
 
 permissions:
   contents: read
@@ -39,3 +45,6 @@ jobs:
 
       - name: Validate the catalogue
         run: node scripts/validate-catalogue.js
+
+      - name: Test the catalogue validator
+        run: node scripts/test-validator.js

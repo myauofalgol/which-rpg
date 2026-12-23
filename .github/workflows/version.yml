@@ -49,6 +49,9 @@ jobs:
       - name: Validate the catalogue
         run: node scripts/validate-catalogue.js
 
+      - name: Test the catalogue validator
+        run: node scripts/test-validator.js
+
       - name: Bump the patch version and commit it
         run: |
           set -euo pipefail
