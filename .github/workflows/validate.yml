@@ -54,3 +54,6 @@ jobs:
 
       - name: Test the search index
         run: node scripts/test-search.js
+
+      - name: Test the link state codec
+        run: node scripts/test-state.js

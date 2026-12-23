@@ -8,6 +8,7 @@
   const DATA = window.RPG_DATA;
   const Engine = window.RPGRecommend;
   const Search = window.RPGSearch;
+  const State = window.RPGState;
   const index = Engine.buildIndex(DATA);
   const byId = index.byId;
 
@@ -83,14 +84,11 @@
   ];
 
   const FEELS = [
-    { key: "loved", label: "Loved it", code: "l" },
-    { key: "fine", label: "It was fine", code: "f" },
-    { key: "bad", label: "It wasn't good", code: "b" },
-    { key: "disliked", label: "Not for me", code: "d" }
+    { key: "loved", label: "Loved it" },
+    { key: "fine", label: "It was fine" },
+    { key: "bad", label: "It wasn't good" },
+    { key: "disliked", label: "Not for me" }
   ];
-  const FEEL_BY_CODE = {};
-  const CODE_BY_FEEL = {};
-  FEELS.forEach((f) => { FEEL_BY_CODE[f.code] = f.key; CODE_BY_FEEL[f.key] = f.code; });
 
   const QUICK_IDS = ["witcher3", "skyrim", "elden-ring", "bg3", "p5r", "ff7r", "mass-effect",
     "cyberpunk", "clair-obscur", "dq11", "fe3h", "hogwarts"];
@@ -98,7 +96,7 @@
   const ORDINALS = ["Top pick", "Second pick", "Third pick"];
   const GAUGE_MAX = 120;
 
-  const state = { played: [], skipped: [], machines: [], native: false, home: false, different: false, preferOriginal: false, fan: false, length: "any", moods: [], fame: 50 };
+  const state = State.create();
 
   // ---------- Small helpers ----------
 
@@ -172,46 +170,15 @@
   // ---------- URL state ----------
 
   const SAVED_KEY = "which-rpg-state";
+  const STATE_CONTEXT = {
+    byId: index.byId,
+    machines: machinePlatforms().map((p) => p.key),
+    moods: Object.keys(DATA.tags).filter((key) => DATA.tags[key] && DATA.tags[key].mood),
+    lengths: LENGTH_OPTIONS.map((option) => option.key)
+  };
 
   function applyState(encoded) {
-    const params = new URLSearchParams(encoded);
-    const p = params.get("p");
-    if (p) {
-      p.split(",").forEach((pair) => {
-        const parts = pair.split(".");
-        const id = parts[0];
-        if (byId[id] && !state.played.some((x) => x.id === id)) {
-          state.played.push({ id: id, feel: FEEL_BY_CODE[parts[1]] || "loved" });
-        }
-      });
-    }
-    const s = params.get("s");
-    if (s) {
-      s.split(",").forEach((id) => {
-        if (byId[id] && !state.skipped.includes(id) && !state.played.some((p) => p.id === id)) {
-          state.skipped.push(id);
-        }
-      });
-    }
-    const m = params.get("m");
-    if (m) {
-      const requested = m.split(",").filter((k) => platformByKey[k]);
-      state.machines = machinePlatforms().map((x) => x.key).filter((k) => requested.includes(k));
-    }
-    if (params.get("n") === "1") state.native = true;
-    if (params.get("h") === "1") state.home = true;
-    if (params.get("d") === "1") state.different = true;
-    if (params.get("o") === "1") state.preferOriginal = true;
-    if (params.get("f") === "1") state.fan = true;
-    const t = params.get("t");
-    if (t && LENGTH_OPTIONS.some((o) => o.key === t)) state.length = t;
-    const v = params.get("v");
-    if (v) state.moods = v.split(",").filter((k) => DATA.tags[k] && DATA.tags[k].mood);
-    const w = params.get("w");
-    if (w) {
-      const n = Number(w);
-      if (Number.isFinite(n) && n >= 0 && n <= 100) state.fame = n;
-    }
+    State.apply(state, encoded, STATE_CONTEXT);
   }
 
   function readHash() {
@@ -219,24 +186,11 @@
   }
 
   function hasState() {
-    return !!(state.played.length || state.skipped.length || state.machines.length || state.native || state.home || state.different || state.preferOriginal || state.fan || state.moods.length || state.length !== "any" || state.fame !== 50);
+    return State.hasState(state);
   }
 
-  // Built by hand so the commas stay readable rather than turning into %2C
   function encodeState() {
-    const parts = [];
-    if (state.played.length) parts.push("p=" + state.played.map((x) => x.id + "." + CODE_BY_FEEL[x.feel]).join(","));
-    if (state.skipped.length) parts.push("s=" + state.skipped.join(","));
-    if (state.machines.length) parts.push("m=" + state.machines.join(","));
-    if (state.native) parts.push("n=1");
-    if (state.home) parts.push("h=1");
-    if (state.different) parts.push("d=1");
-    if (state.preferOriginal) parts.push("o=1");
-    if (state.fan) parts.push("f=1");
-    if (state.length !== "any") parts.push("t=" + state.length);
-    if (state.moods.length) parts.push("v=" + state.moods.join(","));
-    if (state.fame !== 50) parts.push("w=" + state.fame);
-    return parts.join("&");
+    return State.encode(state);
   }
 
   function writeHash() {
@@ -964,17 +918,7 @@
   });
 
   $("#reset").addEventListener("click", () => {
-    state.played = [];
-    state.skipped = [];
-    state.machines = [];
-    state.native = false;
-    state.home = false;
-    state.different = false;
-    state.preferOriginal = false;
-    state.fan = false;
-    state.length = "any";
-    state.moods = [];
-    state.fame = 50;
+    State.reset(state);
     search.value = "";
     try { localStorage.removeItem(SAVED_KEY); } catch (err) { /* nothing to clear */ }
     renderAll();
@@ -1067,7 +1011,7 @@
   typeDialogue();
 
   window.addEventListener("hashchange", () => {
-    state.played = []; state.skipped = []; state.machines = []; state.native = false; state.home = false; state.different = false; state.preferOriginal = false; state.fan = false; state.length = "any"; state.moods = []; state.fame = 50;
+    State.reset(state);
     search.value = "";
     closeOptions();
     readHash();

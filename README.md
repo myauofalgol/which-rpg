@@ -24,13 +24,15 @@ which-rpg/
 │   ├── games.js        the catalogue: games, platforms, hours, tags, and the version
 │   ├── recommend.js    the scoring engine (no DOM, so it runs in Node too)
 │   ├── search.js       the played-game search index and matcher
+│   ├── state.js        the shared-link state codec
 │   ├── catalogue.js    renders the audit page
 │   └── app.js          wires the page up and keeps state in the URL
 └── scripts/
     ├── validate-catalogue.js checks the catalogue's data before deploy
     ├── test-validator.js     tests the validator's own rules
     ├── test-recommend.js     tests the ranking engine
-    └── test-search.js        tests the search matcher
+    ├── test-search.js        tests the search matcher
+    └── test-state.js         tests the shared-link state codec
 ```
 
 The split is deliberate. `games.js` is the file you'll edit most, so it sits on its own; `recommend.js` has no knowledge of the page, which means you can test the maths in isolation; and `app.js` only deals with rendering and events.
@@ -155,6 +157,12 @@ The search box in `search.js` has its own test suite too:
 
 ```bash
 node scripts/test-search.js
+```
+
+The shared-link state codec in `state.js` is tested with:
+
+```bash
+node scripts/test-state.js
 ```
 
 ## Sharing picks
