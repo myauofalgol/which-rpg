@@ -4,8 +4,8 @@
 # The pages load plain <script> files with no build step, so a single missing
 # colon (like "year 2019" instead of "year: 2019") is a hard SyntaxError that
 # stops the whole catalogue from loading. This job runs "node --check" on every
-# file in js/ and validates the catalogue's data, failing the run if either
-# check finds a problem.
+# file in js/ and scripts/ and validates the catalogue's data, failing the run
+# if either check finds a problem.
 #
 # Pull requests that touch the pages, JavaScript or scripts run here. Pushes to
 # main that touch scripts/ run here too; pushes to main that touch the site are
@@ -38,7 +38,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           set -euo pipefail
-          for f in js/*.js; do
+          for f in js/*.js scripts/*.js; do
             echo "node --check $f"
             node --check "$f"
           done

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * Exercises scripts/validate-catalogue.js against small synthetic catalogues so
- * the rules added or changed here are checked on their failure paths as well as
- * the passing path.
+ * every validator rule is checked on its failure path as well as the passing
+ * path.
  *
  * Run with: node scripts/test-validator.js
  */
@@ -15,14 +15,9 @@ const util = require("util");
 const { spawnSync } = require("child_process");
 
 const validatorSource = fs.readFileSync(path.join(__dirname, "validate-catalogue.js"), "utf8");
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "which-rpg-validator-"));
-const tempScripts = path.join(tempRoot, "scripts");
-const tempJs = path.join(tempRoot, "js");
-fs.mkdirSync(tempScripts);
-fs.mkdirSync(tempJs);
-const tempValidator = path.join(tempScripts, "validate-catalogue.js");
-const tempGames = path.join(tempJs, "games.js");
-fs.writeFileSync(tempValidator, validatorSource);
+
+let failures = 0;
+let tempRoot = null;
 
 function makeData() {
   return {
@@ -209,17 +204,509 @@ const cases = [
       });
     },
     expected: 'platform "extra" is defined but not used by any game.'
+  },
+  {
+    name: "missing window.RPG_DATA",
+    source: () => "window.RPG_DATA = null;\n",
+    expected: "js/games.js did not define window.RPG_DATA."
+  },
+  {
+    name: "unloadable games.js",
+    source: () => "window.RPG_DATA = {\n",
+    expected: "Could not load js/games.js:"
+  },
+  {
+    name: "empty updated month",
+    mutate: (data) => { data.updated = ""; },
+    expected: "data.updated must be a non-empty string."
+  },
+  {
+    name: "bad version format",
+    mutate: (data) => { data.version = "1.0"; },
+    expected: "data.version must use x.y.z format."
+  },
+  {
+    name: "empty platforms list",
+    mutate: (data) => { data.platforms = []; },
+    expected: "data.platforms must be a non-empty array."
+  },
+  {
+    name: "platform is not an object",
+    mutate: (data) => { data.platforms[0] = "pc"; },
+    expected: "platforms[0] must be an object."
+  },
+  {
+    name: "platform without a key",
+    mutate: (data) => { data.platforms[0].key = ""; },
+    expected: "platforms[0].key must be a non-empty string."
+  },
+  {
+    name: "duplicate platform key",
+    mutate: (data) => {
+      data.platforms.push({
+        key: "pc",
+        label: "PC again",
+        short: "PC",
+        coverage: "living",
+        era: 1980
+      });
+    },
+    expected: 'Duplicate platform key "pc".'
+  },
+  {
+    name: "platform without a label",
+    mutate: (data) => { data.platforms[0].label = ""; },
+    expected: "platforms[0].label must be a non-empty string."
+  },
+  {
+    name: "platform without a short name",
+    mutate: (data) => { data.platforms[0].short = ""; },
+    expected: "platforms[0].short must be a non-empty string."
+  },
+  {
+    name: "platform with invalid coverage",
+    mutate: (data) => { data.platforms[0].coverage = "done"; },
+    expected: "platforms[0].coverage must be complete, partial or living."
+  },
+  {
+    name: "platform with non-integer era",
+    mutate: (data) => { data.platforms[0].era = "1980"; },
+    expected: "platforms[0].era must be an integer."
+  },
+  {
+    name: "empty tags object",
+    mutate: (data) => { data.tags = {}; },
+    expected: "data.tags must be a non-empty object."
+  },
+  {
+    name: "tag is not an object",
+    mutate: (data) => { data.tags.bad = "nope"; },
+    expected: 'tags["bad"] must be an object.'
+  },
+  {
+    name: "tag without a label",
+    mutate: (data) => { data.tags["turn-based"].label = ""; },
+    expected: 'tags["turn-based"].label must be a non-empty string.'
+  },
+  {
+    name: "tag with empty mood",
+    mutate: (data) => { data.tags["turn-based"].mood = ""; },
+    expected: 'tags["turn-based"].mood must be a non-empty string.'
+  },
+  {
+    name: "tag with empty group",
+    mutate: (data) => { data.tags["turn-based"].group = ""; },
+    expected: 'tags["turn-based"].group must be a non-empty string.'
+  },
+  {
+    name: "missing fame level",
+    mutate: (data) => { delete data.fameLevels[1]; },
+    expected: "fameLevels[1] must be an object."
+  },
+  {
+    name: "missing fourth fame level",
+    mutate: (data) => { delete data.fameLevels[4]; },
+    expected: "fameLevels[4] must be an object."
+  },
+  {
+    name: "non-numeric review levels",
+    mutate: (data) => { data.reviewLevels.mixedBelow = "75"; },
+    expected: "reviewLevels must define numeric mixedBelow and floor values."
+  },
+  {
+    name: "review mixedBelow below 0",
+    mutate: (data) => { data.reviewLevels.mixedBelow = -1; },
+    expected: "reviewLevels.mixedBelow must be from 0 to 100."
+  },
+  {
+    name: "review floor above 100",
+    mutate: (data) => { data.reviewLevels.floor = 101; },
+    expected: "reviewLevels.floor must be from 0 to 100."
+  },
+  {
+    name: "empty games list",
+    mutate: (data) => { data.games = []; },
+    expected: "data.games must be a non-empty array."
+  },
+  {
+    name: "game is not an object",
+    mutate: (data) => { data.games[0] = null; },
+    expected: "games[0] must be an object."
+  },
+  {
+    name: "game with empty id",
+    mutate: (data) => { data.games[0].id = ""; },
+    expected: "games[0].id must be a non-empty string."
+  },
+  {
+    name: "game with badly formed id",
+    mutate: (data) => { data.games[0].id = "Base Game"; },
+    expected: "id must be lowercase letters, numbers and hyphens only."
+  },
+  {
+    name: "duplicate game id",
+    mutate: (data) => { data.games[1].id = "base"; },
+    expected: 'Duplicate game id "base".'
+  },
+  {
+    name: "game without a title",
+    mutate: (data) => { data.games[0].title = ""; },
+    expected: "base: title must be a non-empty string."
+  },
+  {
+    name: "game year out of range",
+    mutate: (data) => { data.games[0].year = 1800; },
+    expected: "base: year must be an integer between 1900 and 2100."
+  },
+  {
+    name: "game fame out of range",
+    mutate: (data) => { data.games[0].fame = 5; },
+    expected: "base: fame must be an integer from 1 to 4."
+  },
+  {
+    name: "game hours not positive",
+    mutate: (data) => { data.games[0].hours = 0; },
+    expected: "base: hours must be a positive number."
+  },
+  {
+    name: "game without a pitch",
+    mutate: (data) => { data.games[0].pitch = " "; },
+    expected: "base: pitch must be a non-empty string."
+  },
+  {
+    name: "invalid origin",
+    mutate: (data) => { data.games[0].origin = "jp"; },
+    expected: 'base: origin must be "west" or "other".'
+  },
+  {
+    name: "invalid deck rating",
+    mutate: (data) => { data.games[0].deck = 4; },
+    expected: "base: deck must be 2 (Playable) or 3 (Verified)."
+  },
+  {
+    name: "non-boolean starter",
+    mutate: (data) => { data.games[0].starter = "yes"; },
+    expected: "base: starter must be a boolean."
+  },
+  {
+    name: "non-boolean fan",
+    mutate: (data) => { data.games[0].fan = 1; },
+    expected: "base: fan must be a boolean."
+  },
+  {
+    name: "empty series",
+    mutate: (data) => { data.games[0].series = ""; },
+    expected: "base: series must be a non-empty string."
+  },
+  {
+    name: "empty note",
+    mutate: (data) => { data.games[0].note = ""; },
+    expected: "base: note must be a non-empty string."
+  },
+  {
+    name: "empty na name",
+    mutate: (data) => { data.games[0].na = ""; },
+    expected: "base: na must be a non-empty string."
+  },
+  {
+    name: "empty eu name",
+    mutate: (data) => { data.games[0].eu = ""; },
+    expected: "base: eu must be a non-empty string."
+  },
+  {
+    name: "empty of link",
+    mutate: (data) => { data.games[1].of = ""; },
+    expected: "remaster: of must be a non-empty string."
+  },
+  {
+    name: "empty preferred link",
+    mutate: (data) => { data.games[0].preferred = ""; },
+    expected: "base: preferred must be a non-empty string."
+  },
+  {
+    name: "game without platforms",
+    mutate: (data) => { data.games[0].platforms = []; },
+    expected: "base: platforms must be a non-empty array."
+  },
+  {
+    name: "unknown platform in a game",
+    mutate: (data) => { data.games[0].platforms.push("nope"); },
+    expected: 'base: unknown platform "nope".'
+  },
+  {
+    name: "steamdeck used as a platform",
+    mutate: (data) => { data.games[0].platforms.push("steamdeck"); },
+    expected: "base: use the deck field instead of a steamdeck platform."
+  },
+  {
+    name: "duplicate platform in a game",
+    mutate: (data) => { data.games[0].platforms.push("pc"); },
+    expected: 'base: duplicate platform "pc".'
+  },
+  {
+    name: "game without tags",
+    mutate: (data) => { data.games[0].tags = []; },
+    expected: "base: tags must be a non-empty array."
+  },
+  {
+    name: "unknown tag in a game",
+    mutate: (data) => { data.games[0].tags.push("nope"); },
+    expected: 'base: unknown tag "nope".'
+  },
+  {
+    name: "duplicate tag in a game",
+    mutate: (data) => { data.games[0].tags.push("turn-based"); },
+    expected: 'base: duplicate tag "turn-based".'
+  },
+  {
+    name: "empty aka list",
+    mutate: (data) => { data.games[0].aka = []; },
+    expected: "base: aka must be a non-empty array."
+  },
+  {
+    name: "empty aka entry",
+    mutate: (data) => { data.games[0].aka = ["ok", ""]; },
+    expected: "base: aka entries must be non-empty strings."
+  },
+  {
+    name: "empty home list",
+    mutate: (data) => { data.games[0].home = []; },
+    expected: "base: home must be a non-empty array."
+  },
+  {
+    name: "unknown home platform",
+    mutate: (data) => { data.games[0].home = ["nope"]; },
+    expected: 'base: unknown home platform "nope".'
+  },
+  {
+    name: "review is not an object",
+    mutate: (data) => { data.games[0].review = "good"; },
+    expected: "base: review must be an object."
+  },
+  {
+    name: "review score out of range",
+    mutate: (data) => { data.games[0].review.score = 101; },
+    expected: "base: review.score must be a number from 0 to 100."
+  },
+  {
+    name: "review score below range",
+    mutate: (data) => { data.games[0].review.score = -1; },
+    expected: "base: review.score must be a number from 0 to 100."
+  },
+  {
+    name: "review without a source",
+    mutate: (data) => { data.games[0].review.source = ""; },
+    expected: "base: review.source must be a non-empty string."
+  },
+  {
+    name: "of points to itself",
+    mutate: (data) => { data.games[0].of = "base"; },
+    expected: "base: of must not point to itself."
+  },
+  {
+    name: "preferred points to itself",
+    mutate: (data) => { data.games[0].preferred = "base"; },
+    expected: "base: preferred must not point to itself."
+  },
+  {
+    name: "of references an unknown game",
+    mutate: (data) => { data.games[1].of = "missing"; },
+    expected: 'remaster: of references unknown game "missing".'
+  },
+  {
+    name: "preferred references an unknown game",
+    mutate: (data) => { data.games[0].preferred = "missing"; },
+    expected: 'base: preferred references unknown game "missing".'
+  },
+  {
+    name: "version is not a string",
+    mutate: (data) => { data.version = 1; },
+    expected: "data.version must use x.y.z format."
+  },
+  {
+    name: "empty version",
+    mutate: (data) => { data.version = ""; },
+    expected: "data.version must use x.y.z format."
+  },
+  {
+    name: "platform era is fractional",
+    mutate: (data) => { data.platforms[0].era = 1980.5; },
+    expected: "platforms[0].era must be an integer."
+  },
+  {
+    name: "platforms is not an array",
+    mutate: (data) => { data.platforms = "pc"; },
+    expected: "data.platforms must be a non-empty array."
+  },
+  {
+    name: "tags is not an object",
+    mutate: (data) => { data.tags = "ab"; },
+    expected: "data.tags must be a non-empty object."
+  },
+  {
+    name: "fameLevels is missing",
+    mutate: (data) => { data.fameLevels = null; },
+    expected: "fameLevels[1] must be an object."
+  },
+  {
+    name: "reviewLevels is not an object",
+    mutate: (data) => { data.reviewLevels = null; },
+    expected: "reviewLevels must define numeric mixedBelow and floor values."
+  },
+  {
+    name: "games is not an array",
+    mutate: (data) => { data.games = "base"; },
+    expected: "data.games must be a non-empty array."
+  },
+  {
+    name: "game year is fractional",
+    mutate: (data) => { data.games[0].year = 2020.5; },
+    expected: "base: year must be an integer between 1900 and 2100."
+  },
+  {
+    name: "game year too late",
+    mutate: (data) => { data.games[0].year = 2101; },
+    expected: "base: year must be an integer between 1900 and 2100."
+  },
+  {
+    name: "game fame below range",
+    mutate: (data) => { data.games[0].fame = 0; },
+    expected: "base: fame must be an integer from 1 to 4."
+  },
+  {
+    name: "game fame is fractional",
+    mutate: (data) => { data.games[0].fame = 2.5; },
+    expected: "base: fame must be an integer from 1 to 4."
+  },
+  {
+    name: "game hours is a string",
+    mutate: (data) => { data.games[0].hours = "20"; },
+    expected: "base: hours must be a positive number."
+  },
+  {
+    name: "game hours is NaN",
+    mutate: (data) => { data.games[0].hours = NaN; },
+    expected: "base: hours must be a positive number."
+  },
+  {
+    name: "game hours is Infinity",
+    mutate: (data) => { data.games[0].hours = Infinity; },
+    expected: "base: hours must be a positive number."
+  },
+  {
+    name: "game platforms is not an array",
+    mutate: (data) => { data.games[0].platforms = 42; },
+    expected: "base: platforms must be a non-empty array."
+  },
+  {
+    name: "game tags is not an array",
+    mutate: (data) => { data.games[0].tags = "turn-based"; },
+    expected: "base: tags must be a non-empty array."
+  },
+  {
+    name: "aka is not an array",
+    mutate: (data) => { data.games[0].aka = "base"; },
+    expected: "base: aka must be a non-empty array."
+  },
+  {
+    name: "home is not an array",
+    mutate: (data) => { data.games[0].home = "pc"; },
+    expected: "base: home must be a non-empty array."
+  },
+  {
+    name: "review score is a string",
+    mutate: (data) => { data.games[0].review.score = "80"; },
+    expected: "base: review.score must be a number from 0 to 100."
+  },
+  {
+    name: "review score is NaN",
+    mutate: (data) => { data.games[0].review.score = NaN; },
+    expected: "base: review.score must be a number from 0 to 100."
+  },
+  {
+    name: "review score is Infinity",
+    mutate: (data) => { data.games[0].review.score = Infinity; },
+    expected: "base: review.score must be a number from 0 to 100."
+  },
+  {
+    name: "valid optional fields and boundary values",
+    mutate: (data) => {
+      data.tags.plain = { label: "a plain tag" };
+      data.platforms.push({
+        key: "snes",
+        label: "Super Nintendo",
+        short: "SNES",
+        coverage: "complete",
+        era: 1990
+      });
+      data.games.push({
+        id: "boundary-low",
+        title: "Boundary Low",
+        year: 1900,
+        fame: 1,
+        origin: "west",
+        starter: false,
+        fan: false,
+        review: { score: 0, source: "Test" },
+        note: "A note.",
+        na: "North American name",
+        eu: "European name",
+        deck: 2,
+        platforms: ["pc"],
+        hours: 1,
+        tags: ["plain"],
+        pitch: "Boundary low."
+      });
+      data.games.push({
+        id: "boundary-high",
+        title: "Boundary High",
+        year: 2100,
+        fame: 4,
+        origin: "other",
+        starter: true,
+        fan: true,
+        review: { score: 100, source: "Test" },
+        platforms: ["snes"],
+        hours: 999,
+        tags: ["plain"],
+        pitch: "Boundary high."
+      });
+    },
+    expected: null
   }
 ];
 
-let failures = 0;
 try {
-  for (const testCase of cases) {
-    const data = makeData();
-    testCase.mutate(data);
-    fs.writeFileSync(tempGames, `window.RPG_DATA = ${util.inspect(data, { depth: null, breakLength: 120 })};\n`);
+  tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "which-rpg-validator-"));
+  const tempScripts = path.join(tempRoot, "scripts");
+  const tempJs = path.join(tempRoot, "js");
+  fs.mkdirSync(tempScripts);
+  fs.mkdirSync(tempJs);
+  const tempValidator = path.join(tempScripts, "validate-catalogue.js");
+  const tempGames = path.join(tempJs, "games.js");
+  fs.writeFileSync(tempValidator, validatorSource);
 
-    const result = spawnSync(process.execPath, [tempValidator], { encoding: "utf8" });
+  for (const testCase of cases) {
+    if (testCase.source) {
+      fs.writeFileSync(tempGames, testCase.source());
+    } else {
+      const data = makeData();
+      testCase.mutate(data);
+      fs.writeFileSync(
+        tempGames,
+        `window.RPG_DATA = ${util.inspect(data, { depth: null, breakLength: 120 })};\n`
+      );
+    }
+
+    const result = spawnSync(process.execPath, [tempValidator], {
+      encoding: "utf8",
+      timeout: 15000
+    });
+    if (result.error) {
+      failures += 1;
+      console.error(`FAIL: ${testCase.name} (${result.error.message})`);
+      continue;
+    }
     const output = `${result.stdout || ""}${result.stderr || ""}`;
 
     if (testCase.expected === null) {
@@ -245,7 +732,7 @@ try {
     }
   }
 } finally {
-  fs.rmSync(tempRoot, { recursive: true, force: true });
+  if (tempRoot) fs.rmSync(tempRoot, { recursive: true, force: true });
 }
 
 if (failures > 0) {

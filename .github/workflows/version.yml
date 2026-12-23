@@ -8,9 +8,9 @@
 #    Deploy is chained off this workflow *completing* instead (see deploy.yml),
 #    which is why bumping and building live in two files.
 #
-# The syntax and catalogue checks run first, so a push that will not parse or
-# validate fails here and never gets a version bump (and therefore never reaches
-# Deploy).
+# The syntax, catalogue and test checks run first, so a push that will not
+# parse, validate or pass tests fails here and never gets a version bump (and
+# therefore never reaches Deploy).
 name: Version bump
 
 on:
@@ -41,7 +41,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           set -euo pipefail
-          for f in js/*.js; do
+          for f in js/*.js scripts/*.js; do
             echo "node --check $f"
             node --check "$f"
           done
