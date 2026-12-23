@@ -17,7 +17,7 @@ which-rpg/
 │   └── workflows/
 │       ├── version.yml  validates and bumps the footer version on site pushes
 │       ├── deploy.yml   builds and deploys once the version has changed
-│       └── validate.yml checks syntax, catalogue data and validator tests
+│       └── validate.yml checks syntax, catalogue data and test suites
 ├── css/
 │   └── style.css       all the styling
 ├── js/
@@ -27,7 +27,8 @@ which-rpg/
 │   └── app.js          wires the page up and keeps state in the URL
 └── scripts/
     ├── validate-catalogue.js checks the catalogue's data before deploy
-    └── test-validator.js     tests the validator's own rules
+    ├── test-validator.js     tests the validator's own rules
+    └── test-recommend.js     tests the ranking engine
 ```
 
 The split is deliberate. `games.js` is the file you'll edit most, so it sits on its own; `recommend.js` has no knowledge of the page, which means you can test the maths in isolation; and `app.js` only deals with rendering and events.
@@ -142,20 +143,10 @@ It checks required fields, duplicate or badly formed IDs, unknown or unused plat
 node scripts/test-validator.js
 ```
 
-Because `recommend.js` doesn't touch the page you can also sanity-check the ranking from Node:
+The ranking engine in `recommend.js` has its own test suite, using synthetic catalogues for the scoring rules plus smoke tests against the real one:
 
 ```bash
-node -e '
-global.window = {};
-require("./js/games.js");
-const R = require("./js/recommend.js");
-const idx = R.buildIndex(window.RPG_DATA);
-const r = R.recommend(idx, {
-  played: [{ id: "bg3", feel: "loved" }],
-  machines: ["pc"], length: "long", moods: []
-});
-r.picks.forEach(p => console.log(p.game.title, p.score.toFixed(2)));
-'
+node scripts/test-recommend.js
 ```
 
 ## Sharing picks

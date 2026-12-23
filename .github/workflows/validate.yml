@@ -48,3 +48,6 @@ jobs:
 
       - name: Test the catalogue validator
         run: node scripts/test-validator.js
+
+      - name: Test the recommendation engine
+        run: node scripts/test-recommend.js
