@@ -8,8 +8,9 @@
 #    Deploy is chained off this workflow *completing* instead (see deploy.yml),
 #    which is why bumping and building live in two files.
 #
-# The syntax check runs first, so a push that will not parse fails here and
-# never gets a version bump (and therefore never reaches Deploy).
+# The syntax and catalogue checks run first, so a push that will not parse or
+# validate fails here and never gets a version bump (and therefore never reaches
+# Deploy).
 name: Version bump
 
 on:
@@ -44,6 +45,9 @@ jobs:
             echo "node --check $f"
             node --check "$f"
           done
+
+      - name: Validate the catalogue
+        run: node scripts/validate-catalogue.js
 
       - name: Bump the patch version and commit it
         run: |

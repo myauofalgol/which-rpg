@@ -1,18 +1,21 @@
-# Checks that the JavaScript parses, so a typo can't silently break the site.
+# Checks that the JavaScript parses and the catalogue is valid, so a typo can't
+# silently break the site.
 #
 # The pages load plain <script> files with no build step, so a single missing
 # colon (like "year 2019" instead of "year: 2019") is a hard SyntaxError that
 # stops the whole catalogue from loading. This job runs "node --check" on every
-# file in js/ and fails the run if any of them will not parse.
+# file in js/ and validates the catalogue's data, failing the run if either
+# check finds a problem.
 #
-# Pull requests only: pushes to main are covered by the deploy workflow, which
-# runs the same check before it will publish.
+# Pull requests only: pushes to main are covered by the version bump workflow,
+# which runs the same checks and must succeed before Deploy will publish.
 name: Validate
 
 on:
   pull_request:
     paths:
       - "js/**"
+      - "scripts/**"
       - "index.html"
       - "catalogue.html"
 
@@ -33,3 +36,6 @@ jobs:
             echo "node --check $f"
             node --check "$f"
           done
+
+      - name: Validate the catalogue
+        run: node scripts/validate-catalogue.js

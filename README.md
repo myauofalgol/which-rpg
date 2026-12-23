@@ -15,16 +15,18 @@ which-rpg/
 ├── .nojekyll           tells GitHub Pages to serve the files as they are
 ├── .github/
 │   └── workflows/
-│       ├── version.yml  bumps the footer version on every site push
+│       ├── version.yml  validates and bumps the footer version on site pushes
 │       ├── deploy.yml   builds and deploys once the version has changed
-│       └── validate.yml checks the JavaScript parses on pull requests
+│       └── validate.yml checks syntax and catalogue data on pull requests
 ├── css/
 │   └── style.css       all the styling
-└── js/
-    ├── games.js        the catalogue: games, platforms, hours, tags, and the version
-    ├── recommend.js    the scoring engine (no DOM, so it runs in Node too)
-    ├── catalogue.js    renders the audit page
-    └── app.js          wires the page up and keeps state in the URL
+├── js/
+│   ├── games.js        the catalogue: games, platforms, hours, tags, and the version
+│   ├── recommend.js    the scoring engine (no DOM, so it runs in Node too)
+│   ├── catalogue.js    renders the audit page
+│   └── app.js          wires the page up and keeps state in the URL
+└── scripts/
+    └── validate-catalogue.js checks the catalogue's data before deploy
 ```
 
 The split is deliberate. `games.js` is the file you'll edit most, so it sits on its own; `recommend.js` has no knowledge of the page, which means you can test the maths in isolation; and `app.js` only deals with rendering and events.
@@ -127,7 +129,13 @@ A few rules of thumb:
 
 If you add a new tag, give it a `label` that reads naturally after "it has" (the cards say things like "Like Baldur's Gate 3, it has choices that matter"), and add a `mood` and `group` if you want it offered as an "In the mood for" option.
 
-There's no automated test suite, but because `recommend.js` doesn't touch the page you can sanity-check the catalogue from Node:
+The catalogue is checked automatically before deploy by `scripts/validate-catalogue.js`, and you can run the same check locally:
+
+```bash
+node scripts/validate-catalogue.js
+```
+
+It checks required fields, duplicate or badly formed IDs, unknown platforms and tags, invalid review scores and broken `of`/`preferred` links. Because `recommend.js` doesn't touch the page you can also sanity-check the ranking from Node:
 
 ```bash
 node -e '

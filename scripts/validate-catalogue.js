@@ -1,0 +1,253 @@
+#!/usr/bin/env node
+/*
+ * Validates the hand-curated catalogue in js/games.js.
+ *
+ * Run with: node scripts/validate-catalogue.js
+ */
+"use strict";
+
+const path = require("path");
+
+const errors = [];
+
+function fail(message) {
+  errors.push(message);
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isInteger(value) {
+  return typeof value === "number" && Number.isInteger(value);
+}
+
+global.window = {};
+try {
+  require(path.join(__dirname, "..", "js", "games.js"));
+} catch (error) {
+  console.error(`Could not load js/games.js: ${error.message}`);
+  process.exit(1);
+}
+
+const data = global.window.RPG_DATA;
+if (!isPlainObject(data)) {
+  console.error("js/games.js did not define window.RPG_DATA.");
+  process.exit(1);
+}
+
+if (!isNonEmptyString(data.updated)) {
+  fail("data.updated must be a non-empty string.");
+}
+if (!isNonEmptyString(data.version) || !/^\d+\.\d+\.\d+$/.test(data.version)) {
+  fail("data.version must use x.y.z format.");
+}
+
+const platformKeys = new Set();
+if (!Array.isArray(data.platforms) || data.platforms.length === 0) {
+  fail("data.platforms must be a non-empty array.");
+} else {
+  data.platforms.forEach((platform, index) => {
+    const where = `platforms[${index}]`;
+    if (!isPlainObject(platform)) {
+      fail(`${where} must be an object.`);
+      return;
+    }
+    if (!isNonEmptyString(platform.key)) {
+      fail(`${where}.key must be a non-empty string.`);
+    } else if (platformKeys.has(platform.key)) {
+      fail(`Duplicate platform key "${platform.key}".`);
+    } else {
+      platformKeys.add(platform.key);
+    }
+    if (!isNonEmptyString(platform.label)) fail(`${where}.label must be a non-empty string.`);
+    if (!isNonEmptyString(platform.short)) fail(`${where}.short must be a non-empty string.`);
+    if (!["complete", "partial", "living"].includes(platform.coverage)) {
+      fail(`${where}.coverage must be complete, partial or living.`);
+    }
+    if (!isInteger(platform.era)) fail(`${where}.era must be an integer.`);
+  });
+}
+
+const tagKeys = new Set();
+if (!isPlainObject(data.tags) || Object.keys(data.tags).length === 0) {
+  fail("data.tags must be a non-empty object.");
+} else {
+  Object.keys(data.tags).forEach((key) => {
+    const tag = data.tags[key];
+    tagKeys.add(key);
+    if (!isPlainObject(tag)) {
+      fail(`tags["${key}"] must be an object.`);
+      return;
+    }
+    if (!isNonEmptyString(tag.label)) fail(`tags["${key}"].label must be a non-empty string.`);
+    if (tag.mood !== undefined && !isNonEmptyString(tag.mood)) fail(`tags["${key}"].mood must be a non-empty string.`);
+    if (tag.group !== undefined && !isNonEmptyString(tag.group)) fail(`tags["${key}"].group must be a non-empty string.`);
+  });
+}
+
+for (const level of [1, 2, 3, 4]) {
+  if (!data.fameLevels || !isPlainObject(data.fameLevels[level])) {
+    fail(`fameLevels[${level}] must be an object.`);
+  }
+}
+
+if (!isPlainObject(data.reviewLevels) ||
+    typeof data.reviewLevels.mixedBelow !== "number" ||
+    typeof data.reviewLevels.floor !== "number") {
+  fail("reviewLevels must define numeric mixedBelow and floor values.");
+}
+
+if (!Array.isArray(data.games) || data.games.length === 0) {
+  fail("data.games must be a non-empty array.");
+} else {
+  const ids = new Map();
+  const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+  data.games.forEach((game, index) => {
+    const where = isPlainObject(game) && isNonEmptyString(game.id) ? game.id : `games[${index}]`;
+    if (!isPlainObject(game)) {
+      fail(`${where} must be an object.`);
+      return;
+    }
+
+    if (!isNonEmptyString(game.id)) {
+      fail(`${where}.id must be a non-empty string.`);
+    } else if (!idPattern.test(game.id)) {
+      fail(`${game.id}: id must be lowercase letters, numbers and hyphens only.`);
+    } else if (ids.has(game.id)) {
+      fail(`Duplicate game id "${game.id}".`);
+    } else {
+      ids.set(game.id, game);
+    }
+
+    if (!isNonEmptyString(game.title)) fail(`${where}: title must be a non-empty string.`);
+    if (!isInteger(game.year) || game.year < 1900 || game.year > 2100) {
+      fail(`${where}: year must be an integer between 1900 and 2100.`);
+    }
+    if (!isInteger(game.fame) || game.fame < 1 || game.fame > 4) {
+      fail(`${where}: fame must be an integer from 1 to 4.`);
+    }
+    if (typeof game.hours !== "number" || !Number.isFinite(game.hours) || game.hours <= 0) {
+      fail(`${where}: hours must be a positive number.`);
+    }
+    if (!isNonEmptyString(game.pitch)) fail(`${where}: pitch must be a non-empty string.`);
+
+    if (game.origin !== undefined && !["west", "other"].includes(game.origin)) {
+      fail(`${where}: origin must be "west" or "other".`);
+    }
+    if (game.deck !== undefined && game.deck !== 2 && game.deck !== 3) {
+      fail(`${where}: deck must be 2 (Playable) or 3 (Verified).`);
+    }
+    if (game.starter !== undefined && typeof game.starter !== "boolean") {
+      fail(`${where}: starter must be a boolean.`);
+    }
+    if (game.fan !== undefined && typeof game.fan !== "boolean") {
+      fail(`${where}: fan must be a boolean.`);
+    }
+    if (game.series !== undefined && !isNonEmptyString(game.series)) {
+      fail(`${where}: series must be a non-empty string.`);
+    }
+    if (game.note !== undefined && !isNonEmptyString(game.note)) {
+      fail(`${where}: note must be a non-empty string.`);
+    }
+    if (game.na !== undefined && !isNonEmptyString(game.na)) {
+      fail(`${where}: na must be a non-empty string.`);
+    }
+    if (game.eu !== undefined && !isNonEmptyString(game.eu)) {
+      fail(`${where}: eu must be a non-empty string.`);
+    }
+    if (game.of !== undefined && !isNonEmptyString(game.of)) {
+      fail(`${where}: of must be a non-empty string.`);
+    }
+    if (game.preferred !== undefined && !isNonEmptyString(game.preferred)) {
+      fail(`${where}: preferred must be a non-empty string.`);
+    }
+
+    if (!Array.isArray(game.platforms) || game.platforms.length === 0) {
+      fail(`${where}: platforms must be a non-empty array.`);
+    } else {
+      const seen = new Set();
+      game.platforms.forEach((key) => {
+        if (!platformKeys.has(key)) fail(`${where}: unknown platform "${key}".`);
+        if (key === "steamdeck") fail(`${where}: use the deck field instead of a steamdeck platform.`);
+        if (seen.has(key)) fail(`${where}: duplicate platform "${key}".`);
+        seen.add(key);
+      });
+    }
+
+    if (!Array.isArray(game.tags) || game.tags.length === 0) {
+      fail(`${where}: tags must be a non-empty array.`);
+    } else {
+      const seen = new Set();
+      game.tags.forEach((key) => {
+        if (!tagKeys.has(key)) fail(`${where}: unknown tag "${key}".`);
+        if (seen.has(key)) fail(`${where}: duplicate tag "${key}".`);
+        seen.add(key);
+      });
+    }
+
+    if (game.aka !== undefined) {
+      if (!Array.isArray(game.aka) || game.aka.length === 0) {
+        fail(`${where}: aka must be a non-empty array.`);
+      } else {
+        game.aka.forEach((alias) => {
+          if (!isNonEmptyString(alias)) fail(`${where}: aka entries must be non-empty strings.`);
+        });
+      }
+    }
+
+    if (game.home !== undefined) {
+      if (!Array.isArray(game.home) || game.home.length === 0) {
+        fail(`${where}: home must be a non-empty array.`);
+      } else {
+        game.home.forEach((key) => {
+          if (!platformKeys.has(key)) fail(`${where}: unknown home platform "${key}".`);
+        });
+      }
+    }
+
+    if (game.review !== undefined) {
+      if (!isPlainObject(game.review)) {
+        fail(`${where}: review must be an object.`);
+      } else {
+        if (typeof game.review.score !== "number" ||
+            !Number.isFinite(game.review.score) ||
+            game.review.score < 0 ||
+            game.review.score > 100) {
+          fail(`${where}: review.score must be a number from 0 to 100.`);
+        }
+        if (!isNonEmptyString(game.review.source)) {
+          fail(`${where}: review.source must be a non-empty string.`);
+        }
+      }
+    }
+  });
+
+  data.games.forEach((game) => {
+    if (!isPlainObject(game) || !isNonEmptyString(game.id)) return;
+    for (const key of ["of", "preferred"]) {
+      if (game[key] === undefined) continue;
+      if (game[key] === game.id) {
+        fail(`${game.id}: ${key} must not point to itself.`);
+      } else if (!ids.has(game[key])) {
+        fail(`${game.id}: ${key} references unknown game "${game[key]}".`);
+      }
+    }
+  });
+}
+
+if (errors.length > 0) {
+  console.error(`Catalogue validation failed with ${errors.length} problem${errors.length === 1 ? "" : "s"}:`);
+  errors.forEach((error) => console.error(`  - ${error}`));
+  process.exit(1);
+}
+
+console.log(
+  `Catalogue validation passed: ${data.games.length} games, ` +
+  `${data.platforms.length} platforms, ${Object.keys(data.tags).length} tags.`
+);
