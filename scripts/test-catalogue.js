@@ -44,6 +44,22 @@ function findItemByVisibleTitle(section, title) {
   return list.children.find((item) => visibleAuditTitle(item) === title) || null;
 }
 
+function findItemForGame(app, game) {
+  const data = app.window.RPG_DATA;
+  for (const platform of data.platforms) {
+    const expected = expectedEntries(data, platform.key);
+    const index = expected.findIndex((entry) => entry.id === game.id);
+    if (index === -1) continue;
+    const section = app.document.getElementById("mach-" + platform.key);
+    return { platform: platform.key, item: audioList(section).children[index] };
+  }
+  return null;
+}
+
+function classedDescendant(root, className) {
+  return descendants(root, (node) => node.classList && node.classList.contains(className))[0] || null;
+}
+
 const tests = [];
 function test(name, fn) {
   tests.push({ name, fn });
@@ -106,6 +122,15 @@ test("every machine lists exactly its expected games in title order and EU names
     assert.ok(section, "missing section for " + platform.key);
     const expected = expectedEntries(data, platform.key);
     totalEntries += expected.length;
+    const countNode = classedDescendant(section, "audit-count");
+    const fanCount = expected.filter((game) => game.fan).length;
+    const expectedCount = expected.length + (expected.length === 1 ? " game" : " games") +
+      (fanCount ? " \u00b7 " + fanCount + (fanCount === 1 ? " fan translation" : " fan translations") : "");
+    assert.strictEqual(countNode.childNodes[0].textContent, expectedCount);
+    assert.strictEqual(
+      descendants(section, (node) => node.classList && node.classList.contains("audit-complete")).length,
+      platform.coverage === "complete" ? 1 : 0
+    );
     const list = audioList(section);
     if (!expected.length) {
       assert.strictEqual(list, null);
@@ -273,6 +298,138 @@ test("the regional name toggle repaints, remembers and restores the choice", () 
     restored.document.getElementById("mach-snes"),
     "Final Fantasy Mystic Quest"
   ));
+});
+
+test("chips, notes, meta lines and counts match their games", () => {
+  const app = boot();
+  const { document, window } = app;
+  const data = window.RPG_DATA;
+
+  const verifiedGame = data.games.find((game) => game.deck === 3 && game.platforms.length);
+  const playableGame = data.games.find((game) => game.deck === 2 && game.platforms.length);
+  assert.ok(verifiedGame && playableGame);
+  const verifiedItem = findItemForGame(app, verifiedGame).item;
+  const playableItem = findItemForGame(app, playableGame).item;
+
+  const verifiedChip = classedDescendant(verifiedItem, "deck-chip");
+  assert.ok(verifiedChip.classList.contains("deck-verified"));
+  assert.ok(!verifiedChip.classList.contains("deck-playable"));
+  assert.strictEqual(verifiedChip.children.length, 2);
+  assert.strictEqual(verifiedChip.children[0].textContent, "Deck Verified");
+  assert.strictEqual(verifiedChip.children[0].attributes["aria-hidden"], "true");
+  assert.ok(verifiedChip.children[1].classList.contains("sr-only"));
+  assert.ok(verifiedChip.children[1].textContent.includes("Steam Deck Verified"));
+  assert.ok(verifiedChip.attributes.title.includes("Steam Deck Verified"));
+  const playableChip = classedDescendant(playableItem, "deck-chip");
+  assert.ok(playableChip.classList.contains("deck-playable"));
+  assert.ok(!playableChip.classList.contains("deck-verified"));
+  assert.strictEqual(playableChip.children[0].textContent, "Deck Playable");
+  assert.ok(playableChip.children[1].textContent.includes("Steam Deck Playable"));
+  assert.ok(playableChip.attributes.title.includes("Steam Deck Playable"));
+
+  const fameChip = classedDescendant(verifiedItem, "fame-chip");
+  assert.ok(fameChip.classList.contains("fame-" + verifiedGame.fame));
+  assert.strictEqual(fameChip.textContent, data.fameLevels[verifiedGame.fame].label);
+  assert.ok(fameChip.attributes.title.includes(data.fameLevels[verifiedGame.fame].blurb));
+
+  const mixedBelow = data.reviewLevels.mixedBelow;
+  const floor = data.reviewLevels.floor;
+  const validReview = (game) => game.review &&
+    typeof game.review.score === "number" &&
+    isFinite(game.review.score) &&
+    game.review.score >= 0 && game.review.score <= 100;
+  const reviewCases = [
+    {
+      tone: "critics were negative",
+      game: data.games.find((game) => validReview(game) && game.review.score < floor)
+    },
+    {
+      tone: "critics were mixed",
+      game: data.games.find((game) =>
+        validReview(game) && game.review.score >= floor && game.review.score < mixedBelow
+      )
+    }
+  ];
+  reviewCases.forEach(({ tone, game }) => {
+    assert.ok(game, "missing review fixture for " + tone);
+    const item = findItemForGame(app, game).item;
+    const reviewChip = classedDescendant(item, "review-chip");
+    assert.ok(reviewChip);
+    assert.strictEqual(reviewChip.children[0].textContent, data.reviewLevels.mixedLabel);
+    assert.strictEqual(reviewChip.children[0].attributes["aria-hidden"], "true");
+    const source = game.review.source || "Metacritic";
+    assert.strictEqual(
+      reviewChip.attributes.title,
+      source + " score " + game.review.score + "/100: " + tone
+    );
+    const meta = classedDescendant(item, "audit-meta");
+    assert.ok(meta.textContent.includes(game.year + " \u00b7 " + game.hours + " hours"));
+    assert.ok(meta.textContent.includes(game.review.score + "/100 " + source));
+  });
+
+  const fanGame = data.games.find((game) => game.fan && game.platforms.length);
+  assert.ok(fanGame);
+  const fanChip = classedDescendant(findItemForGame(app, fanGame).item, "fan-chip");
+  assert.ok(fanChip);
+  assert.ok(fanChip.textContent.includes("Fan translation"));
+  assert.ok(fanChip.attributes.title.includes("Japan-only"));
+
+  const noteGame = data.games.find((game) => game.note && game.platforms.includes("pc"));
+  assert.ok(noteGame);
+  const noteItem = findItemForGame(app, noteGame).item;
+  assert.strictEqual(classedDescendant(noteItem, "audit-note").textContent, noteGame.note);
+});
+
+test("an empty machine shows the placeholder hint", () => {
+  const synthetic = {
+    updated: "December 2026",
+    version: "1.0.0",
+    platforms: [
+      { key: "pc", label: "PC", short: "PC", coverage: "complete", era: 1980 },
+      { key: "empty", label: "Empty Console", short: "Empty", coverage: "partial", era: 1990 }
+    ],
+    tags: {},
+    fameLevels: {
+      1: { label: "Deep cut", blurb: "a hidden gem" },
+      2: { label: "Known to RPG fans", blurb: "a favourite" },
+      3: { label: "Well-known", blurb: "recognised" },
+      4: { label: "Household name", blurb: "famous" }
+    },
+    reviewLevels: { mixedBelow: 75, floor: 50, mixedLabel: "Mixed reception" },
+    games: [
+      {
+        id: "solo",
+        title: "Solo Quest",
+        year: 2020,
+        fame: 2,
+        platforms: ["pc"],
+        hours: 10,
+        tags: [],
+        pitch: "Test game."
+      }
+    ]
+  };
+  const app = boot({ data: synthetic });
+  const { document } = app;
+  assert.strictEqual(document.querySelector("#audit-nav").children.length, 2);
+  assert.strictEqual(document.querySelector("#audit").children.length, 2);
+
+  const pc = document.getElementById("mach-pc");
+  assert.ok(findItemByVisibleTitle(pc, "Solo Quest"));
+  assert.strictEqual(classedDescendant(pc, "audit-count").childNodes[0].textContent, "1 game");
+  assert.strictEqual(
+    descendants(pc, (node) => node.classList && node.classList.contains("audit-complete")).length,
+    1
+  );
+
+  const empty = document.getElementById("mach-empty");
+  assert.strictEqual(audioList(empty), null);
+  assert.strictEqual(classedDescendant(empty, "audit-count").childNodes[0].textContent, "0 games");
+  const hints = descendants(empty, (node) =>
+    node.classList && node.classList.contains("hint") && node.textContent === "Nothing listed for this machine yet."
+  );
+  assert.strictEqual(hints.length, 1);
+  assert.ok(!descendants(empty, (node) => node.classList && node.classList.contains("audit-complete")).length);
 });
 
 let failures = 0;

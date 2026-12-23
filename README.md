@@ -35,7 +35,9 @@ which-rpg/
     ├── test-search.js        tests the search matcher
     ├── test-state.js         tests the shared-link state codec
     ├── test-app.js           drives the picker wiring through the DOM stub
-    └── test-catalogue.js     drives the audit page wiring through the DOM stub
+    ├── test-catalogue.js     drives the audit page wiring through the DOM stub
+    ├── test-accessibility.js static and rendered accessibility smoke checks
+    └── test-browser.js       real headless Chrome/Edge smoke check (skips locally if absent)
 ```
 
 The split is deliberate. `games.js` is the file you'll edit most, so it sits on its own; `recommend.js` has no knowledge of the page, which means you can test the maths in isolation; and `app.js` only deals with rendering and events.
@@ -178,6 +180,18 @@ The audit page wiring in `catalogue.js` is tested through the same stub:
 
 ```bash
 node scripts/test-catalogue.js
+```
+
+The accessibility smoke checks cover the static HTML plus both rendered pages:
+
+```bash
+node scripts/test-accessibility.js
+```
+
+When Chrome or Edge is installed, a real headless-browser smoke test loads both pages too. It skips locally when no browser is found, but fails in CI so a browser-less CI cannot silently pass it:
+
+```bash
+node scripts/test-browser.js
 ```
 
 ## Sharing picks

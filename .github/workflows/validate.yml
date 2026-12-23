@@ -65,3 +65,9 @@ jobs:
 
       - name: Test the catalogue page wiring
         run: node scripts/test-catalogue.js
+
+      - name: Test accessibility
+        run: node scripts/test-accessibility.js
+
+      - name: Smoke test in a headless browser
+        run: node scripts/test-browser.js

@@ -1,8 +1,8 @@
 /*
  * A deliberately minimal DOM/VM stub shared by the page-level test scripts.
- * Static markup is parsed flat (no parent nesting between HTML elements),
- * timers are no-ops and matchMedia reports reduced motion. It covers the
- * selectors and interactions app.js and catalogue.js use today.
+ * Static markup is parsed into a simple element tree; timers are no-ops and
+ * matchMedia reports reduced motion. It covers the selectors and interactions
+ * app.js and catalogue.js use today.
  */
 "use strict";
 
@@ -230,23 +230,46 @@ class Document {
   }
 }
 
+const VOID_TAGS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input",
+  "link", "meta", "param", "source", "track", "wbr"
+]);
+
 function parseStaticElements(document, html) {
-  const tagPattern = /<([a-zA-Z][\w:-]*)([^>]*)>/g;
+  const source = html
+    .replace(/<!doctype[^>]*>/i, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+  const tokenPattern = /<\/?([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)/g;
+  const attrPattern = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+  const stack = [];
   let match;
-  while ((match = tagPattern.exec(html))) {
+  while ((match = tokenPattern.exec(source))) {
+    if (match[3] !== undefined) {
+      if (stack.length) stack[stack.length - 1].append(new Text(match[3]));
+      continue;
+    }
     const tag = match[1];
     const attrs = match[2] || "";
+    if (match[0].startsWith("</")) {
+      for (let index = stack.length - 1; index >= 0; index -= 1) {
+        if (stack[index].tagName.toLowerCase() === tag.toLowerCase()) {
+          stack.length = index;
+          break;
+        }
+      }
+      continue;
+    }
     const element = document.createElement(tag);
-    const attrPattern = /([^\s=/]+)(?:\s*=\s*"([^"]*)")?/g;
     let attr;
     while ((attr = attrPattern.exec(attrs))) {
-      element.setAttribute(attr[1], attr[2] !== undefined ? attr[2] : "");
+      const value = attr[2] !== undefined ? attr[2]
+        : attr[3] !== undefined ? attr[3]
+          : attr[4] !== undefined ? attr[4] : "";
+      element.setAttribute(attr[1], value);
     }
-  }
-  const dialogueMatch = html.match(/<p[^>]*id="dialogue"[^>]*>([\s\S]*?)<\/p>/);
-  const dialogue = document.byId.get("dialogue");
-  if (dialogue && dialogueMatch) {
-    dialogue.textContent = dialogueMatch[1].replace(/<[^>]*>/g, "").trim();
+    if (stack.length) stack[stack.length - 1].append(element);
+    const selfClosing = /\/\s*$/.test(attrs) || VOID_TAGS.has(tag.toLowerCase());
+    if (!selfClosing) stack.push(element);
   }
 }
 
@@ -318,6 +341,10 @@ function bootPage(options) {
     scriptSources.push(scriptMatch[1]);
   }
   scriptSources.forEach((src) => {
+    if (settings.data !== undefined && /(^|\/)games\.js$/.test(src)) {
+      sandbox.window.RPG_DATA = settings.data;
+      return;
+    }
     const source = fs.readFileSync(path.join(REPO_ROOT, src), "utf8");
     vm.runInContext(source, context, { filename: src });
   });
