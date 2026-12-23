@@ -7,15 +7,16 @@
 # file in js/ and scripts/ and validates the catalogue's data, failing the run
 # if either check finds a problem.
 #
-# Pull requests that touch the pages, JavaScript or scripts run here. Pushes to
-# main that touch scripts/ run here too; pushes to main that touch the site are
-# covered by the version bump workflow, which runs the same checks and must
-# succeed before Deploy will publish.
+# Pull requests that touch workflows, the pages, JavaScript or scripts run here.
+# Pushes to main that touch scripts/ or workflows run here too; pushes to main
+# that touch the site are covered by the version bump workflow, which runs the
+# same checks and must succeed before Deploy will publish.
 name: Validate
 
 on:
   pull_request:
     paths:
+      - ".github/workflows/**"
       - "js/**"
       - "scripts/**"
       - "index.html"
@@ -23,6 +24,7 @@ on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/**"
       - "scripts/**"
 
 permissions:
@@ -57,3 +59,6 @@ jobs:
 
       - name: Test the link state codec
         run: node scripts/test-state.js
+
+      - name: Test the page wiring
+        run: node scripts/test-app.js

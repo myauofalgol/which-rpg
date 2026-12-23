@@ -32,7 +32,8 @@ which-rpg/
     ├── test-validator.js     tests the validator's own rules
     ├── test-recommend.js     tests the ranking engine
     ├── test-search.js        tests the search matcher
-    └── test-state.js         tests the shared-link state codec
+    ├── test-state.js         tests the shared-link state codec
+    └── test-app.js           drives the page wiring through a minimal DOM stub
 ```
 
 The split is deliberate. `games.js` is the file you'll edit most, so it sits on its own; `recommend.js` has no knowledge of the page, which means you can test the maths in isolation; and `app.js` only deals with rendering and events.
@@ -163,6 +164,12 @@ The shared-link state codec in `state.js` is tested with:
 
 ```bash
 node scripts/test-state.js
+```
+
+The page wiring in `app.js` is exercised in a minimal DOM stub, including search, shared links, resets and the regional-name toggle:
+
+```bash
+node scripts/test-app.js
 ```
 
 ## Sharing picks

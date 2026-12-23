@@ -82,69 +82,95 @@ const cases = [
   {
     name: "bad updated format",
     mutate: (data) => { data.updated = "Dec 2026"; },
-    expected: 'data.updated must use "Month YYYY" format.'
+    expectedErrors: [
+      "data.updated must use \"Month YYYY\" format."
+    ]
   },
   {
     name: "empty fame label",
     mutate: (data) => { data.fameLevels[1].label = ""; },
-    expected: "fameLevels[1].label must be a non-empty string."
+    expectedErrors: [
+      "fameLevels[1].label must be a non-empty string."
+    ]
   },
   {
     name: "empty fame blurb",
     mutate: (data) => { data.fameLevels[1].blurb = ""; },
-    expected: "fameLevels[1].blurb must be a non-empty string."
+    expectedErrors: [
+      "fameLevels[1].blurb must be a non-empty string."
+    ]
   },
   {
     name: "review levels out of order",
     mutate: (data) => { data.reviewLevels.mixedBelow = 50; },
-    expected: "reviewLevels.mixedBelow must be greater than reviewLevels.floor."
+    expectedErrors: [
+      "reviewLevels.mixedBelow must be greater than reviewLevels.floor."
+    ]
   },
   {
     name: "review mixedBelow above 100",
     mutate: (data) => { data.reviewLevels.mixedBelow = 101; },
-    expected: "reviewLevels.mixedBelow must be from 0 to 100."
+    expectedErrors: [
+      "reviewLevels.mixedBelow must be from 0 to 100."
+    ]
   },
   {
     name: "review floor below 0",
     mutate: (data) => { data.reviewLevels.floor = -1; },
-    expected: "reviewLevels.floor must be from 0 to 100."
+    expectedErrors: [
+      "reviewLevels.floor must be from 0 to 100."
+    ]
   },
   {
     name: "review levels are not finite",
     mutate: (data) => { data.reviewLevels.mixedBelow = Infinity; },
-    expected: "reviewLevels must define numeric mixedBelow and floor values."
+    expectedErrors: [
+      "reviewLevels must define numeric mixedBelow and floor values."
+    ]
   },
   {
     name: "review level is NaN",
     mutate: (data) => { data.reviewLevels.floor = NaN; },
-    expected: "reviewLevels must define numeric mixedBelow and floor values."
+    expectedErrors: [
+      "reviewLevels must define numeric mixedBelow and floor values."
+    ]
   },
   {
     name: "empty review mixedLabel",
     mutate: (data) => { data.reviewLevels.mixedLabel = ""; },
-    expected: "reviewLevels.mixedLabel must be a non-empty string."
+    expectedErrors: [
+      "reviewLevels.mixedLabel must be a non-empty string."
+    ]
   },
   {
     name: "deck on a game without pc",
     mutate: (data) => { data.games[1].deck = 2; },
-    expected: 'deck must only be set on games with the "pc" platform.'
+    expectedErrors: [
+      "remaster: deck must only be set on games with the \"pc\" platform."
+    ]
   },
   {
     name: "deck without a steamdeck platform definition",
     mutate: (data) => {
       data.platforms = data.platforms.filter((platform) => platform.key !== "steamdeck");
     },
-    expected: 'deck requires the "steamdeck" platform to be defined.'
+    expectedErrors: [
+      "base: deck requires the \"steamdeck\" platform to be defined."
+    ]
   },
   {
     name: "home platform not listed in platforms",
     mutate: (data) => { data.games[0].home = ["switch"]; },
-    expected: 'home platform "switch" must also be in platforms.'
+    expectedErrors: [
+      "base: home platform \"switch\" must also be in platforms."
+    ]
   },
   {
     name: "duplicate home platform",
     mutate: (data) => { data.games[0].home = ["pc", "pc"]; },
-    expected: 'duplicate home platform "pc".'
+    expectedErrors: [
+      "base: duplicate home platform \"pc\"."
+    ]
   },
   {
     name: "preferred target does not point back with of",
@@ -162,12 +188,16 @@ const cases = [
       });
       data.games[0].preferred = "solo";
     },
-    expected: 'preferred "solo" must set of "base".'
+    expectedErrors: [
+      "base: preferred \"solo\" must set of \"base\"."
+    ]
   },
   {
     name: "edition series differs from its base",
     mutate: (data) => { data.games[1].series = "other"; },
-    expected: 'series must match its base game "base".'
+    expectedErrors: [
+      "remaster: series must match its base game \"base\"."
+    ]
   },
   {
     name: "of chain loops back on itself",
@@ -186,12 +216,18 @@ const cases = [
       });
       data.games[0].of = "deluxe";
     },
-    expected: "of chain loops back"
+    expectedErrors: [
+      "base: of chain loops back to \"base\".",
+      "remaster: of chain loops back to \"remaster\".",
+      "deluxe: of chain loops back to \"deluxe\"."
+    ]
   },
   {
     name: "unused non-origin tag",
     mutate: (data) => { data.tags.unused = { label: "unused" }; },
-    expected: 'tag "unused" is defined but not used by any game.'
+    expectedErrors: [
+      "tag \"unused\" is defined but not used by any game."
+    ]
   },
   {
     name: "unused platform",
@@ -204,7 +240,9 @@ const cases = [
         era: 1990
       });
     },
-    expected: 'platform "extra" is defined but not used by any game.'
+    expectedErrors: [
+      "platform \"extra\" is defined but not used by any game."
+    ]
   },
   {
     name: "missing window.RPG_DATA",
@@ -231,27 +269,45 @@ const cases = [
   {
     name: "empty updated month",
     mutate: (data) => { data.updated = ""; },
-    expected: "data.updated must be a non-empty string."
+    expectedErrors: [
+      "data.updated must be a non-empty string."
+    ]
   },
   {
     name: "bad version format",
     mutate: (data) => { data.version = "1.0"; },
-    expected: "data.version must use x.y.z format."
+    expectedErrors: [
+      "data.version must use x.y.z format."
+    ]
   },
   {
     name: "empty platforms list",
     mutate: (data) => { data.platforms = []; },
-    expected: "data.platforms must be a non-empty array."
+    expectedErrors: [
+      "data.platforms must be a non-empty array.",
+      "base: unknown platform \"pc\".",
+      "base: deck requires the \"steamdeck\" platform to be defined.",
+      "base: unknown home platform \"pc\".",
+      "remaster: unknown platform \"switch\"."
+    ]
   },
   {
     name: "platform is not an object",
     mutate: (data) => { data.platforms[0] = "pc"; },
-    expected: "platforms[0] must be an object."
+    expectedErrors: [
+      "platforms[0] must be an object.",
+      "base: unknown platform \"pc\".",
+      "base: unknown home platform \"pc\"."
+    ]
   },
   {
     name: "platform without a key",
     mutate: (data) => { data.platforms[0].key = ""; },
-    expected: "platforms[0].key must be a non-empty string."
+    expectedErrors: [
+      "platforms[0].key must be a non-empty string.",
+      "base: unknown platform \"pc\".",
+      "base: unknown home platform \"pc\"."
+    ]
   },
   {
     name: "duplicate platform key",
@@ -264,247 +320,365 @@ const cases = [
         era: 1980
       });
     },
-    expected: 'Duplicate platform key "pc".'
+    expectedErrors: [
+      "Duplicate platform key \"pc\"."
+    ]
   },
   {
     name: "platform without a label",
     mutate: (data) => { data.platforms[0].label = ""; },
-    expected: "platforms[0].label must be a non-empty string."
+    expectedErrors: [
+      "platforms[0].label must be a non-empty string."
+    ]
   },
   {
     name: "platform without a short name",
     mutate: (data) => { data.platforms[0].short = ""; },
-    expected: "platforms[0].short must be a non-empty string."
+    expectedErrors: [
+      "platforms[0].short must be a non-empty string."
+    ]
   },
   {
     name: "platform with invalid coverage",
     mutate: (data) => { data.platforms[0].coverage = "done"; },
-    expected: "platforms[0].coverage must be complete, partial or living."
+    expectedErrors: [
+      "platforms[0].coverage must be complete, partial or living."
+    ]
   },
   {
     name: "platform with non-integer era",
     mutate: (data) => { data.platforms[0].era = "1980"; },
-    expected: "platforms[0].era must be an integer."
+    expectedErrors: [
+      "platforms[0].era must be an integer."
+    ]
   },
   {
     name: "empty tags object",
     mutate: (data) => { data.tags = {}; },
-    expected: "data.tags must be a non-empty object."
+    expectedErrors: [
+      "data.tags must be a non-empty object.",
+      "base: unknown tag \"turn-based\".",
+      "remaster: unknown tag \"turn-based\"."
+    ]
   },
   {
     name: "tag is not an object",
     mutate: (data) => { data.tags.bad = "nope"; },
-    expected: 'tags["bad"] must be an object.'
+    expectedErrors: [
+      "tags[\"bad\"] must be an object.",
+      "tag \"bad\" is defined but not used by any game."
+    ]
   },
   {
     name: "tag without a label",
     mutate: (data) => { data.tags["turn-based"].label = ""; },
-    expected: 'tags["turn-based"].label must be a non-empty string.'
+    expectedErrors: [
+      "tags[\"turn-based\"].label must be a non-empty string."
+    ]
   },
   {
     name: "tag with empty mood",
     mutate: (data) => { data.tags["turn-based"].mood = ""; },
-    expected: 'tags["turn-based"].mood must be a non-empty string.'
+    expectedErrors: [
+      "tags[\"turn-based\"].mood must be a non-empty string."
+    ]
   },
   {
     name: "tag with empty group",
     mutate: (data) => { data.tags["turn-based"].group = ""; },
-    expected: 'tags["turn-based"].group must be a non-empty string.'
+    expectedErrors: [
+      "tags[\"turn-based\"].group must be a non-empty string."
+    ]
   },
   {
     name: "missing fame level",
     mutate: (data) => { delete data.fameLevels[1]; },
-    expected: "fameLevels[1] must be an object."
+    expectedErrors: [
+      "fameLevels[1] must be an object."
+    ]
   },
   {
     name: "missing fourth fame level",
     mutate: (data) => { delete data.fameLevels[4]; },
-    expected: "fameLevels[4] must be an object."
+    expectedErrors: [
+      "fameLevels[4] must be an object."
+    ]
   },
   {
     name: "non-numeric review levels",
     mutate: (data) => { data.reviewLevels.mixedBelow = "75"; },
-    expected: "reviewLevels must define numeric mixedBelow and floor values."
+    expectedErrors: [
+      "reviewLevels must define numeric mixedBelow and floor values."
+    ]
   },
   {
     name: "review mixedBelow below 0",
     mutate: (data) => { data.reviewLevels.mixedBelow = -1; },
-    expected: "reviewLevels.mixedBelow must be from 0 to 100."
+    expectedErrors: [
+      "reviewLevels.mixedBelow must be from 0 to 100.",
+      "reviewLevels.mixedBelow must be greater than reviewLevels.floor."
+    ]
   },
   {
     name: "review floor above 100",
     mutate: (data) => { data.reviewLevels.floor = 101; },
-    expected: "reviewLevels.floor must be from 0 to 100."
+    expectedErrors: [
+      "reviewLevels.floor must be from 0 to 100.",
+      "reviewLevels.mixedBelow must be greater than reviewLevels.floor."
+    ]
   },
   {
     name: "empty games list",
     mutate: (data) => { data.games = []; },
-    expected: "data.games must be a non-empty array."
+    expectedErrors: [
+      "data.games must be a non-empty array."
+    ]
   },
   {
     name: "game is not an object",
     mutate: (data) => { data.games[0] = null; },
-    expected: "games[0] must be an object."
+    expectedErrors: [
+      "games[0] must be an object.",
+      "remaster: of references unknown game \"base\".",
+      "platform \"pc\" is defined but not used by any game.",
+      "platform \"steamdeck\" is defined but not used by any game."
+    ]
   },
   {
     name: "game with empty id",
     mutate: (data) => { data.games[0].id = ""; },
-    expected: "games[0].id must be a non-empty string."
+    expectedErrors: [
+      "games[0].id must be a non-empty string.",
+      "remaster: of references unknown game \"base\"."
+    ]
   },
   {
     name: "game with badly formed id",
     mutate: (data) => { data.games[0].id = "Base Game"; },
-    expected: "id must be lowercase letters, numbers and hyphens only."
+    expectedErrors: [
+      "Base Game: id must be lowercase letters, numbers and hyphens only.",
+      "Base Game: preferred \"remaster\" must set of \"Base Game\".",
+      "remaster: of references unknown game \"base\"."
+    ]
   },
   {
     name: "duplicate game id",
     mutate: (data) => { data.games[1].id = "base"; },
-    expected: 'Duplicate game id "base".'
+    expectedErrors: [
+      "Duplicate game id \"base\".",
+      "base: preferred references unknown game \"remaster\".",
+      "base: of must not point to itself."
+    ]
   },
   {
     name: "game without a title",
     mutate: (data) => { data.games[0].title = ""; },
-    expected: "base: title must be a non-empty string."
+    expectedErrors: [
+      "base: title must be a non-empty string."
+    ]
   },
   {
     name: "game year out of range",
     mutate: (data) => { data.games[0].year = 1800; },
-    expected: "base: year must be an integer between 1900 and 2100."
+    expectedErrors: [
+      "base: year must be an integer between 1900 and 2100."
+    ]
   },
   {
     name: "game fame out of range",
     mutate: (data) => { data.games[0].fame = 5; },
-    expected: "base: fame must be an integer from 1 to 4."
+    expectedErrors: [
+      "base: fame must be an integer from 1 to 4."
+    ]
   },
   {
     name: "game hours not positive",
     mutate: (data) => { data.games[0].hours = 0; },
-    expected: "base: hours must be a positive number."
+    expectedErrors: [
+      "base: hours must be a positive number."
+    ]
   },
   {
     name: "game without a pitch",
     mutate: (data) => { data.games[0].pitch = " "; },
-    expected: "base: pitch must be a non-empty string."
+    expectedErrors: [
+      "base: pitch must be a non-empty string."
+    ]
   },
   {
     name: "invalid origin",
     mutate: (data) => { data.games[0].origin = "jp"; },
-    expected: 'base: origin must be "west" or "other".'
+    expectedErrors: [
+      "base: origin must be \"west\" or \"other\"."
+    ]
   },
   {
     name: "invalid deck rating",
     mutate: (data) => { data.games[0].deck = 4; },
-    expected: "base: deck must be 2 (Playable) or 3 (Verified)."
+    expectedErrors: [
+      "base: deck must be 2 (Playable) or 3 (Verified)."
+    ]
   },
   {
     name: "non-boolean starter",
     mutate: (data) => { data.games[0].starter = "yes"; },
-    expected: "base: starter must be a boolean."
+    expectedErrors: [
+      "base: starter must be a boolean."
+    ]
   },
   {
     name: "non-boolean fan",
     mutate: (data) => { data.games[0].fan = 1; },
-    expected: "base: fan must be a boolean."
+    expectedErrors: [
+      "base: fan must be a boolean."
+    ]
   },
   {
     name: "empty series",
     mutate: (data) => { data.games[0].series = ""; },
-    expected: "base: series must be a non-empty string."
+    expectedErrors: [
+      "base: series must be a non-empty string.",
+      "remaster: series must match its base game \"base\"."
+    ]
   },
   {
     name: "empty note",
     mutate: (data) => { data.games[0].note = ""; },
-    expected: "base: note must be a non-empty string."
+    expectedErrors: [
+      "base: note must be a non-empty string."
+    ]
   },
   {
     name: "empty na name",
     mutate: (data) => { data.games[0].na = ""; },
-    expected: "base: na must be a non-empty string."
+    expectedErrors: [
+      "base: na must be a non-empty string."
+    ]
   },
   {
     name: "empty eu name",
     mutate: (data) => { data.games[0].eu = ""; },
-    expected: "base: eu must be a non-empty string."
+    expectedErrors: [
+      "base: eu must be a non-empty string."
+    ]
   },
   {
     name: "na name without searchable characters",
     mutate: (data) => { data.games[0].na = "!!!"; },
-    expected: 'base: na "!!!" has no searchable characters.'
+    expectedErrors: [
+      "base: na \"!!!\" has no searchable characters."
+    ]
   },
   {
     name: "eu name without searchable characters",
     mutate: (data) => { data.games[0].eu = "!!!"; },
-    expected: 'base: eu "!!!" has no searchable characters.'
+    expectedErrors: [
+      "base: eu \"!!!\" has no searchable characters."
+    ]
   },
   {
     name: "empty of link",
     mutate: (data) => { data.games[1].of = ""; },
-    expected: "remaster: of must be a non-empty string."
+    expectedErrors: [
+      "remaster: of must be a non-empty string.",
+      "base: preferred \"remaster\" must set of \"base\".",
+      "remaster: of references unknown game \"\"."
+    ]
   },
   {
     name: "empty preferred link",
     mutate: (data) => { data.games[0].preferred = ""; },
-    expected: "base: preferred must be a non-empty string."
+    expectedErrors: [
+      "base: preferred must be a non-empty string.",
+      "base: preferred references unknown game \"\"."
+    ]
   },
   {
     name: "game without platforms",
     mutate: (data) => { data.games[0].platforms = []; },
-    expected: "base: platforms must be a non-empty array."
+    expectedErrors: [
+      "base: platforms must be a non-empty array.",
+      "base: home platform \"pc\" must also be in platforms.",
+      "platform \"pc\" is defined but not used by any game.",
+      "platform \"steamdeck\" is defined but not used by any game."
+    ]
   },
   {
     name: "unknown platform in a game",
     mutate: (data) => { data.games[0].platforms.push("nope"); },
-    expected: 'base: unknown platform "nope".'
+    expectedErrors: [
+      "base: unknown platform \"nope\"."
+    ]
   },
   {
     name: "steamdeck used as a platform",
     mutate: (data) => { data.games[0].platforms.push("steamdeck"); },
-    expected: "base: use the deck field instead of a steamdeck platform."
+    expectedErrors: [
+      "base: use the deck field instead of a steamdeck platform."
+    ]
   },
   {
     name: "duplicate platform in a game",
     mutate: (data) => { data.games[0].platforms.push("pc"); },
-    expected: 'base: duplicate platform "pc".'
+    expectedErrors: [
+      "base: duplicate platform \"pc\"."
+    ]
   },
   {
     name: "game without tags",
     mutate: (data) => { data.games[0].tags = []; },
-    expected: "base: tags must be a non-empty array."
+    expectedErrors: [
+      "base: tags must be a non-empty array."
+    ]
   },
   {
     name: "unknown tag in a game",
     mutate: (data) => { data.games[0].tags.push("nope"); },
-    expected: 'base: unknown tag "nope".'
+    expectedErrors: [
+      "base: unknown tag \"nope\"."
+    ]
   },
   {
     name: "duplicate tag in a game",
     mutate: (data) => { data.games[0].tags.push("turn-based"); },
-    expected: 'base: duplicate tag "turn-based".'
+    expectedErrors: [
+      "base: duplicate tag \"turn-based\"."
+    ]
   },
   {
     name: "empty aka list",
     mutate: (data) => { data.games[0].aka = []; },
-    expected: "base: aka must be a non-empty array."
+    expectedErrors: [
+      "base: aka must be a non-empty array."
+    ]
   },
   {
     name: "empty aka entry",
     mutate: (data) => { data.games[0].aka = ["ok", ""]; },
-    expected: "base: aka entries must be non-empty strings."
+    expectedErrors: [
+      "base: aka entries must be non-empty strings."
+    ]
   },
   {
     name: "duplicate alias in a game",
     mutate: (data) => { data.games[0].aka = ["base", "Base!"]; },
-    expected: 'base: duplicate alias "Base!".'
+    expectedErrors: [
+      "base: duplicate alias \"Base!\"."
+    ]
   },
   {
     name: "alias duplicates the title",
     mutate: (data) => { data.games[0].aka = ["Base Game"]; },
-    expected: 'base: alias "Base Game" duplicates the title.'
+    expectedErrors: [
+      "base: alias \"Base Game\" duplicates the title."
+    ]
   },
   {
     name: "alias duplicates the title after normalisation",
     mutate: (data) => { data.games[0].aka = ["BASE game!"]; },
-    expected: 'base: alias "BASE game!" duplicates the title.'
+    expectedErrors: [
+      "base: alias \"BASE game!\" duplicates the title."
+    ]
   },
   {
     name: "alias duplicates a regional name",
@@ -512,7 +686,9 @@ const cases = [
       data.games[0].na = "Base (NA)";
       data.games[0].aka = ["Base (NA)"];
     },
-    expected: 'base: alias "Base (NA)" duplicates a regional name.'
+    expectedErrors: [
+      "base: alias \"Base (NA)\" duplicates a regional name."
+    ]
   },
   {
     name: "alias duplicates an eu regional name after normalisation",
@@ -520,194 +696,287 @@ const cases = [
       data.games[0].eu = "Base (EU)";
       data.games[0].aka = ["base eu!"];
     },
-    expected: 'base: alias "base eu!" duplicates a regional name.'
+    expectedErrors: [
+      "base: alias \"base eu!\" duplicates a regional name."
+    ]
   },
   {
     name: "duplicate alias ignores straight apostrophes",
     mutate: (data) => { data.games[0].aka = ["baldur's gate", "baldurs gate"]; },
-    expected: 'base: duplicate alias "baldurs gate".'
+    expectedErrors: [
+      "base: duplicate alias \"baldurs gate\"."
+    ]
   },
   {
     name: "duplicate alias ignores curly apostrophes",
     mutate: (data) => { data.games[0].aka = ["lucifer\u2019s call", "lucifers call"]; },
-    expected: 'base: duplicate alias "lucifers call".'
+    expectedErrors: [
+      "base: duplicate alias \"lucifers call\"."
+    ]
   },
   {
     name: "duplicate alias ignores left curly and modifier apostrophes",
     mutate: (data) => {
       data.games[0].aka = ["lucifer\u2018s call", "lucifers call", "lucifer\u02bcs call"];
     },
-    expected: 'base: duplicate alias "lucifers call".'
+    expectedErrors: [
+      "base: duplicate alias \"lucifers call\".",
+      "base: duplicate alias \"lucifer\u02bcs call\"."
+    ]
   },
   {
     name: "duplicate alias ignores accents",
     mutate: (data) => { data.games[0].aka = ["pok\u00e9mon quest", "pokemon quest"]; },
-    expected: 'base: duplicate alias "pokemon quest".'
+    expectedErrors: [
+      "base: duplicate alias \"pokemon quest\"."
+    ]
   },
   {
     name: "alias without searchable characters",
     mutate: (data) => { data.games[0].aka = ["!!!"]; },
-    expected: 'base: alias "!!!" has no searchable characters.'
+    expectedErrors: [
+      "base: alias \"!!!\" has no searchable characters."
+    ]
   },
   {
     name: "empty home list",
     mutate: (data) => { data.games[0].home = []; },
-    expected: "base: home must be a non-empty array."
+    expectedErrors: [
+      "base: home must be a non-empty array."
+    ]
   },
   {
     name: "unknown home platform",
     mutate: (data) => { data.games[0].home = ["nope"]; },
-    expected: 'base: unknown home platform "nope".'
+    expectedErrors: [
+      "base: unknown home platform \"nope\"."
+    ]
   },
   {
     name: "review is not an object",
     mutate: (data) => { data.games[0].review = "good"; },
-    expected: "base: review must be an object."
+    expectedErrors: [
+      "base: review must be an object."
+    ]
   },
   {
     name: "review score out of range",
     mutate: (data) => { data.games[0].review.score = 101; },
-    expected: "base: review.score must be a number from 0 to 100."
+    expectedErrors: [
+      "base: review.score must be a number from 0 to 100."
+    ]
   },
   {
     name: "review score below range",
     mutate: (data) => { data.games[0].review.score = -1; },
-    expected: "base: review.score must be a number from 0 to 100."
+    expectedErrors: [
+      "base: review.score must be a number from 0 to 100."
+    ]
   },
   {
     name: "review without a source",
     mutate: (data) => { data.games[0].review.source = ""; },
-    expected: "base: review.source must be a non-empty string."
+    expectedErrors: [
+      "base: review.source must be a non-empty string."
+    ]
   },
   {
     name: "of points to itself",
     mutate: (data) => { data.games[0].of = "base"; },
-    expected: "base: of must not point to itself."
+    expectedErrors: [
+      "base: of must not point to itself.",
+      "base: of chain loops back to \"base\".",
+      "remaster: of chain loops back to \"base\"."
+    ]
   },
   {
     name: "preferred points to itself",
     mutate: (data) => { data.games[0].preferred = "base"; },
-    expected: "base: preferred must not point to itself."
+    expectedErrors: [
+      "base: preferred must not point to itself.",
+      "base: preferred \"base\" must set of \"base\"."
+    ]
   },
   {
     name: "of references an unknown game",
     mutate: (data) => { data.games[1].of = "missing"; },
-    expected: 'remaster: of references unknown game "missing".'
+    expectedErrors: [
+      "base: preferred \"remaster\" must set of \"base\".",
+      "remaster: of references unknown game \"missing\"."
+    ]
   },
   {
     name: "preferred references an unknown game",
     mutate: (data) => { data.games[0].preferred = "missing"; },
-    expected: 'base: preferred references unknown game "missing".'
+    expectedErrors: [
+      "base: preferred references unknown game \"missing\"."
+    ]
   },
   {
     name: "version is not a string",
     mutate: (data) => { data.version = 1; },
-    expected: "data.version must use x.y.z format."
+    expectedErrors: [
+      "data.version must use x.y.z format."
+    ]
   },
   {
     name: "empty version",
     mutate: (data) => { data.version = ""; },
-    expected: "data.version must use x.y.z format."
+    expectedErrors: [
+      "data.version must use x.y.z format."
+    ]
   },
   {
     name: "platform era is fractional",
     mutate: (data) => { data.platforms[0].era = 1980.5; },
-    expected: "platforms[0].era must be an integer."
+    expectedErrors: [
+      "platforms[0].era must be an integer."
+    ]
   },
   {
     name: "platforms is not an array",
     mutate: (data) => { data.platforms = "pc"; },
-    expected: "data.platforms must be a non-empty array."
+    expectedErrors: [
+      "data.platforms must be a non-empty array.",
+      "base: unknown platform \"pc\".",
+      "base: deck requires the \"steamdeck\" platform to be defined.",
+      "base: unknown home platform \"pc\".",
+      "remaster: unknown platform \"switch\"."
+    ]
   },
   {
     name: "tags is not an object",
     mutate: (data) => { data.tags = "ab"; },
-    expected: "data.tags must be a non-empty object."
+    expectedErrors: [
+      "data.tags must be a non-empty object.",
+      "base: unknown tag \"turn-based\".",
+      "remaster: unknown tag \"turn-based\"."
+    ]
   },
   {
     name: "fameLevels is missing",
     mutate: (data) => { data.fameLevels = null; },
-    expected: "fameLevels[1] must be an object."
+    expectedErrors: [
+      "fameLevels[1] must be an object.",
+      "fameLevels[2] must be an object.",
+      "fameLevels[3] must be an object.",
+      "fameLevels[4] must be an object."
+    ]
   },
   {
     name: "reviewLevels is not an object",
     mutate: (data) => { data.reviewLevels = null; },
-    expected: "reviewLevels must define numeric mixedBelow and floor values."
+    expectedErrors: [
+      "reviewLevels must define numeric mixedBelow and floor values."
+    ]
   },
   {
     name: "games is not an array",
     mutate: (data) => { data.games = "base"; },
-    expected: "data.games must be a non-empty array."
+    expectedErrors: [
+      "data.games must be a non-empty array."
+    ]
   },
   {
     name: "game year is fractional",
     mutate: (data) => { data.games[0].year = 2020.5; },
-    expected: "base: year must be an integer between 1900 and 2100."
+    expectedErrors: [
+      "base: year must be an integer between 1900 and 2100."
+    ]
   },
   {
     name: "game year too late",
     mutate: (data) => { data.games[0].year = 2101; },
-    expected: "base: year must be an integer between 1900 and 2100."
+    expectedErrors: [
+      "base: year must be an integer between 1900 and 2100."
+    ]
   },
   {
     name: "game fame below range",
     mutate: (data) => { data.games[0].fame = 0; },
-    expected: "base: fame must be an integer from 1 to 4."
+    expectedErrors: [
+      "base: fame must be an integer from 1 to 4."
+    ]
   },
   {
     name: "game fame is fractional",
     mutate: (data) => { data.games[0].fame = 2.5; },
-    expected: "base: fame must be an integer from 1 to 4."
+    expectedErrors: [
+      "base: fame must be an integer from 1 to 4."
+    ]
   },
   {
     name: "game hours is a string",
     mutate: (data) => { data.games[0].hours = "20"; },
-    expected: "base: hours must be a positive number."
+    expectedErrors: [
+      "base: hours must be a positive number."
+    ]
   },
   {
     name: "game hours is NaN",
     mutate: (data) => { data.games[0].hours = NaN; },
-    expected: "base: hours must be a positive number."
+    expectedErrors: [
+      "base: hours must be a positive number."
+    ]
   },
   {
     name: "game hours is Infinity",
     mutate: (data) => { data.games[0].hours = Infinity; },
-    expected: "base: hours must be a positive number."
+    expectedErrors: [
+      "base: hours must be a positive number."
+    ]
   },
   {
     name: "game platforms is not an array",
     mutate: (data) => { data.games[0].platforms = 42; },
-    expected: "base: platforms must be a non-empty array."
+    expectedErrors: [
+      "base: platforms must be a non-empty array.",
+      "base: home platform \"pc\" must also be in platforms.",
+      "platform \"pc\" is defined but not used by any game.",
+      "platform \"steamdeck\" is defined but not used by any game."
+    ]
   },
   {
     name: "game tags is not an array",
     mutate: (data) => { data.games[0].tags = "turn-based"; },
-    expected: "base: tags must be a non-empty array."
+    expectedErrors: [
+      "base: tags must be a non-empty array."
+    ]
   },
   {
     name: "aka is not an array",
     mutate: (data) => { data.games[0].aka = "base"; },
-    expected: "base: aka must be a non-empty array."
+    expectedErrors: [
+      "base: aka must be a non-empty array."
+    ]
   },
   {
     name: "home is not an array",
     mutate: (data) => { data.games[0].home = "pc"; },
-    expected: "base: home must be a non-empty array."
+    expectedErrors: [
+      "base: home must be a non-empty array."
+    ]
   },
   {
     name: "review score is a string",
     mutate: (data) => { data.games[0].review.score = "80"; },
-    expected: "base: review.score must be a number from 0 to 100."
+    expectedErrors: [
+      "base: review.score must be a number from 0 to 100."
+    ]
   },
   {
     name: "review score is NaN",
     mutate: (data) => { data.games[0].review.score = NaN; },
-    expected: "base: review.score must be a number from 0 to 100."
+    expectedErrors: [
+      "base: review.score must be a number from 0 to 100."
+    ]
   },
   {
     name: "review score is Infinity",
     mutate: (data) => { data.games[0].review.score = Infinity; },
-    expected: "base: review.score must be a number from 0 to 100."
+    expectedErrors: [
+      "base: review.score must be a number from 0 to 100."
+    ]
   },
   {
     name: "valid optional fields and boundary values",
@@ -794,10 +1063,18 @@ try {
       console.error(`FAIL: ${testCase.name} (${result.error.message})`);
       continue;
     }
-    const output = `${result.stdout || ""}${result.stderr || ""}`;
+    const stdout = result.stdout || "";
+    const stderr = result.stderr || "";
+    const output = [stdout, stderr].filter(Boolean).join("\n");
+    const errorLines = stderr
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("  - "))
+      .map((line) => line.slice(4));
 
     if (testCase.expected === null) {
-      if (result.status === 0 && output.includes("Catalogue validation passed")) {
+      if (result.status === 0 &&
+          stdout.includes("Catalogue validation passed") &&
+          errorLines.length === 0) {
         console.log(`PASS: ${testCase.name}`);
       } else {
         failures += 1;
@@ -807,10 +1084,30 @@ try {
       continue;
     }
 
+    if (testCase.expectedErrors) {
+      if (result.status === 0) {
+        failures += 1;
+        console.error(`FAIL: ${testCase.name} (expected failure, but validation passed)`);
+        continue;
+      }
+      const actual = errorLines.slice().sort();
+      const expected = testCase.expectedErrors.slice().sort();
+      if (actual.length !== expected.length ||
+          actual.some((line, index) => line !== expected[index])) {
+        failures += 1;
+        console.error(`FAIL: ${testCase.name}`);
+        console.error("  expected errors:", expected);
+        console.error("  actual errors:  ", actual);
+      } else {
+        console.log(`PASS: ${testCase.name}`);
+      }
+      continue;
+    }
+
     if (result.status === 0) {
       failures += 1;
       console.error(`FAIL: ${testCase.name} (expected failure, but validation passed)`);
-    } else if (!output.includes(testCase.expected)) {
+    } else if (errorLines.length !== 0 || !output.includes(testCase.expected)) {
       failures += 1;
       console.error(`FAIL: ${testCase.name} (expected "${testCase.expected}")`);
       console.error(output.trim());

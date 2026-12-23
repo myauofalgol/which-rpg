@@ -61,6 +61,9 @@ jobs:
       - name: Test the link state codec
         run: node scripts/test-state.js
 
+      - name: Test the page wiring
+        run: node scripts/test-app.js
+
       - name: Bump the patch version and commit it
         run: |
           set -euo pipefail
