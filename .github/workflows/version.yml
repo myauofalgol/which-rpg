@@ -64,6 +64,9 @@ jobs:
       - name: Test the page wiring
         run: node scripts/test-app.js
 
+      - name: Test the catalogue page wiring
+        run: node scripts/test-catalogue.js
+
       - name: Bump the patch version and commit it
         run: |
           set -euo pipefail

@@ -62,3 +62,6 @@ jobs:
 
       - name: Test the page wiring
         run: node scripts/test-app.js
+
+      - name: Test the catalogue page wiring
+        run: node scripts/test-catalogue.js

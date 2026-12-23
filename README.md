@@ -31,9 +31,11 @@ which-rpg/
     ├── validate-catalogue.js checks the catalogue's data before deploy
     ├── test-validator.js     tests the validator's own rules
     ├── test-recommend.js     tests the ranking engine
+    ├── dom-stub.js           minimal DOM harness for the page tests
     ├── test-search.js        tests the search matcher
     ├── test-state.js         tests the shared-link state codec
-    └── test-app.js           drives the page wiring through a minimal DOM stub
+    ├── test-app.js           drives the picker wiring through the DOM stub
+    └── test-catalogue.js     drives the audit page wiring through the DOM stub
 ```
 
 The split is deliberate. `games.js` is the file you'll edit most, so it sits on its own; `recommend.js` has no knowledge of the page, which means you can test the maths in isolation; and `app.js` only deals with rendering and events.
@@ -170,6 +172,12 @@ The page wiring in `app.js` is exercised in a minimal DOM stub, including search
 
 ```bash
 node scripts/test-app.js
+```
+
+The audit page wiring in `catalogue.js` is tested through the same stub:
+
+```bash
+node scripts/test-catalogue.js
 ```
 
 ## Sharing picks
