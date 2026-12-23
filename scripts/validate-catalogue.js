@@ -42,6 +42,8 @@ if (!isPlainObject(data)) {
 
 if (!isNonEmptyString(data.updated)) {
   fail("data.updated must be a non-empty string.");
+} else if (!/^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/.test(data.updated)) {
+  fail('data.updated must use "Month YYYY" format.');
 }
 if (!isNonEmptyString(data.version) || !/^\d+\.\d+\.\d+$/.test(data.version)) {
   fail("data.version must use x.y.z format.");
@@ -93,14 +95,39 @@ if (!isPlainObject(data.tags) || Object.keys(data.tags).length === 0) {
 for (const level of [1, 2, 3, 4]) {
   if (!data.fameLevels || !isPlainObject(data.fameLevels[level])) {
     fail(`fameLevels[${level}] must be an object.`);
+  } else {
+    if (!isNonEmptyString(data.fameLevels[level].label)) {
+      fail(`fameLevels[${level}].label must be a non-empty string.`);
+    }
+    if (!isNonEmptyString(data.fameLevels[level].blurb)) {
+      fail(`fameLevels[${level}].blurb must be a non-empty string.`);
+    }
   }
 }
 
 if (!isPlainObject(data.reviewLevels) ||
     typeof data.reviewLevels.mixedBelow !== "number" ||
-    typeof data.reviewLevels.floor !== "number") {
+    typeof data.reviewLevels.floor !== "number" ||
+    !Number.isFinite(data.reviewLevels.mixedBelow) ||
+    !Number.isFinite(data.reviewLevels.floor)) {
   fail("reviewLevels must define numeric mixedBelow and floor values.");
+} else {
+  if (data.reviewLevels.mixedBelow < 0 || data.reviewLevels.mixedBelow > 100) {
+    fail("reviewLevels.mixedBelow must be from 0 to 100.");
+  }
+  if (data.reviewLevels.floor < 0 || data.reviewLevels.floor > 100) {
+    fail("reviewLevels.floor must be from 0 to 100.");
+  }
+  if (data.reviewLevels.mixedBelow <= data.reviewLevels.floor) {
+    fail("reviewLevels.mixedBelow must be greater than reviewLevels.floor.");
+  }
+  if (!isNonEmptyString(data.reviewLevels.mixedLabel)) {
+    fail("reviewLevels.mixedLabel must be a non-empty string.");
+  }
 }
+
+const usedPlatforms = new Set();
+const usedTags = new Set();
 
 if (!Array.isArray(data.games) || data.games.length === 0) {
   fail("data.games must be a non-empty array.");
@@ -176,8 +203,19 @@ if (!Array.isArray(data.games) || data.games.length === 0) {
         if (!platformKeys.has(key)) fail(`${where}: unknown platform "${key}".`);
         if (key === "steamdeck") fail(`${where}: use the deck field instead of a steamdeck platform.`);
         if (seen.has(key)) fail(`${where}: duplicate platform "${key}".`);
+        usedPlatforms.add(key);
         seen.add(key);
       });
+      if (game.deck !== undefined) {
+        if (!platformKeys.has("steamdeck")) {
+          fail(`${where}: deck requires the "steamdeck" platform to be defined.`);
+        }
+        if (!game.platforms.includes("pc")) {
+          fail(`${where}: deck must only be set on games with the "pc" platform.`);
+        } else {
+          usedPlatforms.add("steamdeck");
+        }
+      }
     }
 
     if (!Array.isArray(game.tags) || game.tags.length === 0) {
@@ -187,6 +225,7 @@ if (!Array.isArray(data.games) || data.games.length === 0) {
       game.tags.forEach((key) => {
         if (!tagKeys.has(key)) fail(`${where}: unknown tag "${key}".`);
         if (seen.has(key)) fail(`${where}: duplicate tag "${key}".`);
+        usedTags.add(key);
         seen.add(key);
       });
     }
@@ -205,8 +244,15 @@ if (!Array.isArray(data.games) || data.games.length === 0) {
       if (!Array.isArray(game.home) || game.home.length === 0) {
         fail(`${where}: home must be a non-empty array.`);
       } else {
+        const seen = new Set();
         game.home.forEach((key) => {
-          if (!platformKeys.has(key)) fail(`${where}: unknown home platform "${key}".`);
+          if (!platformKeys.has(key)) {
+            fail(`${where}: unknown home platform "${key}".`);
+          } else if (!Array.isArray(game.platforms) || !game.platforms.includes(key)) {
+            fail(`${where}: home platform "${key}" must also be in platforms.`);
+          }
+          if (seen.has(key)) fail(`${where}: duplicate home platform "${key}".`);
+          seen.add(key);
         });
       }
     }
@@ -237,6 +283,40 @@ if (!Array.isArray(data.games) || data.games.length === 0) {
       } else if (!ids.has(game[key])) {
         fail(`${game.id}: ${key} references unknown game "${game[key]}".`);
       }
+    }
+    if (game.preferred !== undefined && ids.has(game.preferred)) {
+      const preferred = ids.get(game.preferred);
+      if (preferred.of !== game.id) {
+        fail(`${game.id}: preferred "${game.preferred}" must set of "${game.id}".`);
+      }
+    }
+    if (game.of !== undefined && ids.has(game.of)) {
+      const base = ids.get(game.of);
+      if ((base.series || "") !== (game.series || "")) {
+        fail(`${game.id}: series must match its base game "${game.of}".`);
+      }
+      const seen = new Set([game.id]);
+      let current = base;
+      while (current && isNonEmptyString(current.of)) {
+        if (seen.has(current.id)) {
+          fail(`${game.id}: of chain loops back to "${current.id}".`);
+          break;
+        }
+        seen.add(current.id);
+        current = ids.get(current.of);
+      }
+    }
+  });
+
+  platformKeys.forEach((key) => {
+    if (!usedPlatforms.has(key)) {
+      fail(`platform "${key}" is defined but not used by any game.`);
+    }
+  });
+  tagKeys.forEach((key) => {
+    if (isPlainObject(data.tags[key]) && data.tags[key].group === "origin") return;
+    if (!usedTags.has(key)) {
+      fail(`tag "${key}" is defined but not used by any game.`);
     }
   });
 }
