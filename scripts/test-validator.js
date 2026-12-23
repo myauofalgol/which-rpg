@@ -497,6 +497,32 @@ const cases = [
     expected: 'base: duplicate alias "Base!".'
   },
   {
+    name: "alias duplicates the title",
+    mutate: (data) => { data.games[0].aka = ["Base Game"]; },
+    expected: 'base: alias "Base Game" duplicates the title.'
+  },
+  {
+    name: "alias duplicates the title after normalisation",
+    mutate: (data) => { data.games[0].aka = ["BASE game!"]; },
+    expected: 'base: alias "BASE game!" duplicates the title.'
+  },
+  {
+    name: "alias duplicates a regional name",
+    mutate: (data) => {
+      data.games[0].na = "Base (NA)";
+      data.games[0].aka = ["Base (NA)"];
+    },
+    expected: 'base: alias "Base (NA)" duplicates a regional name.'
+  },
+  {
+    name: "alias duplicates an eu regional name after normalisation",
+    mutate: (data) => {
+      data.games[0].eu = "Base (EU)";
+      data.games[0].aka = ["base eu!"];
+    },
+    expected: 'base: alias "base eu!" duplicates a regional name.'
+  },
+  {
     name: "duplicate alias ignores straight apostrophes",
     mutate: (data) => { data.games[0].aka = ["baldur's gate", "baldurs gate"]; },
     expected: 'base: duplicate alias "baldurs gate".'
@@ -710,7 +736,7 @@ const cases = [
         platforms: ["pc"],
         hours: 1,
         tags: ["plain"],
-        aka: ["boundary low", "low alias"],
+        aka: ["low alias", "low alias two"],
         pitch: "Boundary low."
       });
       data.games.push({

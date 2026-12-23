@@ -254,6 +254,10 @@ if (!Array.isArray(data.games) || data.games.length === 0) {
         fail(`${where}: aka must be a non-empty array.`);
       } else {
         const seen = new Set();
+        const titleKey = isNonEmptyString(game.title) ? search.normalise(game.title) : "";
+        const regionKeys = [];
+        if (isNonEmptyString(game.na)) regionKeys.push(search.normalise(game.na));
+        if (isNonEmptyString(game.eu)) regionKeys.push(search.normalise(game.eu));
         game.aka.forEach((alias) => {
           if (!isNonEmptyString(alias)) {
             fail(`${where}: aka entries must be non-empty strings.`);
@@ -263,6 +267,11 @@ if (!Array.isArray(data.games) || data.games.length === 0) {
           if (!key) {
             fail(`${where}: alias "${alias}" has no searchable characters.`);
             return;
+          }
+          if (titleKey && key === titleKey) {
+            fail(`${where}: alias "${alias}" duplicates the title.`);
+          } else if (regionKeys.indexOf(key) !== -1) {
+            fail(`${where}: alias "${alias}" duplicates a regional name.`);
           }
           if (seen.has(key)) {
             fail(`${where}: duplicate alias "${alias}".`);
