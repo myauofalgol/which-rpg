@@ -225,7 +225,18 @@
     writeHash();
     saveState();
     renderDifferentToggle();
+    updateDisclosureSummaries();
     renderResults();
+  }
+
+  // Active selections stay visible while an optional section is collapsed.
+  function updateDisclosureSummaries() {
+    $("#version-status").textContent = state.preferOriginal ? "Original releases" : "Modern editions";
+    $("#fan-status").textContent = state.fan ? "Included" : "Hidden";
+    $("#fame-status").textContent = fameWords(state.fame);
+    $("#mood-status").textContent = state.moods.length
+      ? state.moods.length + " selected"
+      : "None selected";
   }
 
   // ---------- Played games: search box ----------
@@ -407,26 +418,52 @@
     });
   }
 
-  function renderMachines() {
+  // The everyday machines stay up front; retro and other systems sit behind
+  // "More machines" so the form is not a wall of 35 checkboxes.
+  const COMMON_MACHINES = new Set([
+    "pc", "steamdeck", "ps5", "ps4", "xsx", "xb1", "switch2", "switch", "mobile"
+  ]);
+
+  let lastRetroMachineCount = 0;
+
+  function syncMoreMachines(options) {
+    const more = $("#more-machines");
+    const status = $("#more-machines-status");
+    const selected = state.machines.filter((key) => !COMMON_MACHINES.has(key)).length;
+    status.textContent = selected ? selected + " selected" : "Optional";
+    if (selected > lastRetroMachineCount) more.open = true;
+    if (options && options.resetOpen && selected === 0) more.open = false;
+    lastRetroMachineCount = selected;
+  }
+
+  function machineOption(p) {
+    return el("label", { class: "opt opt-check" }, [
+      el("input", {
+        type: "checkbox", value: p.key, checked: state.machines.includes(p.key),
+        onchange: (e) => {
+          if (e.target.checked) state.machines.push(p.key);
+          else state.machines = state.machines.filter((k) => k !== p.key);
+          // Keep machines in display order so links and summaries match the list
+          state.machines = machinePlatforms().map((x) => x.key).filter((k) => state.machines.includes(k));
+          syncMoreMachines();
+          changed();
+          renderNativeToggle();
+        }
+      }),
+      el("span", { class: "mark", "aria-hidden": "true" }),
+      el("span", { class: "label", text: p.label })
+    ]);
+  }
+
+  function renderMachines(options) {
     const box = $("#machines");
+    const retroBox = $("#retro-machines");
     box.textContent = "";
+    retroBox.textContent = "";
     machinePlatforms().forEach((p) => {
-      box.append(el("label", { class: "opt opt-check" }, [
-        el("input", {
-          type: "checkbox", value: p.key, checked: state.machines.includes(p.key),
-          onchange: (e) => {
-            if (e.target.checked) state.machines.push(p.key);
-            else state.machines = state.machines.filter((k) => k !== p.key);
-            // Keep machines in display order so links and summaries match the list
-            state.machines = machinePlatforms().map((x) => x.key).filter((k) => state.machines.includes(k));
-            changed();
-            renderNativeToggle();
-          }
-        }),
-        el("span", { class: "mark", "aria-hidden": "true" }),
-        el("span", { class: "label", text: p.label })
-      ]));
+      (COMMON_MACHINES.has(p.key) ? box : retroBox).append(machineOption(p));
     });
+    syncMoreMachines({ resetOpen: !!(options && options.resetMoreMachines) });
   }
 
   // The native-only filter only has meaning once a machine is ticked, so it is
@@ -855,6 +892,12 @@
     // No machines ticked means no constraint; the engine treats it that way
     const result = Engine.recommend(index, state, { limit: 9 });
     summary.textContent = summaryText(result);
+    const jumpTop = $("#jump-top-pick");
+    if (jumpTop) {
+      jumpTop.textContent = result.picks.length
+        ? gameName(result.picks[0].game)
+        : "No matches";
+    }
 
     const unskip = $("#unskip");
     unskip.hidden = !state.skipped.length;
@@ -921,7 +964,7 @@
     State.reset(state);
     search.value = "";
     try { localStorage.removeItem(SAVED_KEY); } catch (err) { /* nothing to clear */ }
-    renderAll();
+    renderAll({ resetMoreMachines: true });
     writeHash();
     search.focus();
     announce("Cleared. Start again whenever you're ready.");
@@ -985,10 +1028,10 @@
 
   // ---------- Start ----------
 
-  function renderAll() {
+  function renderAll(options) {
     renderPlayed();
     renderQuick();
-    renderMachines();
+    renderMachines(options);
     renderNativeToggle();
     renderHomeToggle();
     renderDifferentToggle();
@@ -997,6 +1040,7 @@
     renderLengths();
     renderFame();
     renderMoods();
+    updateDisclosureSummaries();
     renderResults();
   }
 
@@ -1012,9 +1056,10 @@
 
   window.addEventListener("hashchange", () => {
     State.reset(state);
+    lastRetroMachineCount = 0;
     search.value = "";
     closeOptions();
     readHash();
-    renderAll();
+    renderAll({ resetMoreMachines: true });
   });
 })();

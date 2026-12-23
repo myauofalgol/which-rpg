@@ -53,6 +53,10 @@
           <fieldset>
             <legend class="sr-only">Machines you own</legend>
             <div class="menu menu-grid" id="machines"></div>
+            <details class="more-options" id="more-machines">
+              <summary><span class="disclosure-caret" aria-hidden="true"></span>More machines <span class="disclosure-status" id="more-machines-status">Optional</span></summary>
+              <div class="menu menu-grid" id="retro-machines"></div>
+            </details>
           </fieldset>
           <div class="menu machine-filter" id="machine-filter" hidden>
             <label class="opt opt-check" id="native-opt">
@@ -69,8 +73,11 @@
           <p class="hint">Newer consoles run games from the one before, so a PS5 includes PS4 games, Xbox Series includes Xbox One, and Switch 2 includes Switch. Tick none and the whole catalogue is in play. Steam Deck lists only games Valve rates Verified or Playable; PC covers every computer game. <a href="catalogue.html">See what&#8217;s listed for each machine.</a></p>
         </section>
 
-        <section class="window" aria-labelledby="version-title">
-          <h2 class="nameplate" id="version-title">Which version?</h2>
+        <details class="window disclosure" id="version-section" aria-labelledby="version-title">
+          <summary class="disclosure-summary">
+            <h2 class="disclosure-title" id="version-title"><span class="disclosure-caret" aria-hidden="true"></span>Which version?</h2>
+            <span class="disclosure-status" id="version-status">Modern editions</span>
+          </summary>
           <div class="menu">
             <label class="opt opt-check">
               <input type="checkbox" id="prefer-original">
@@ -79,10 +86,13 @@
             </label>
           </div>
           <p class="hint">When a game has both an original and a modern remaster listed, show the original instead. If your machines can&#8217;t run the original, you&#8217;ll still see the modern version.</p>
-        </section>
+        </details>
 
-        <section class="window" id="fan-section" aria-labelledby="fan-title" hidden>
-          <h2 class="nameplate" id="fan-title">Fan translations</h2>
+        <details class="window disclosure" id="fan-section" aria-labelledby="fan-title" hidden>
+          <summary class="disclosure-summary">
+            <h2 class="disclosure-title" id="fan-title"><span class="disclosure-caret" aria-hidden="true"></span>Fan translations</h2>
+            <span class="disclosure-status" id="fan-status">Hidden</span>
+          </summary>
           <div class="menu">
             <label class="opt opt-check">
               <input type="checkbox" id="fan-toggle">
@@ -91,7 +101,7 @@
             </label>
           </div>
           <p class="hint">Some RPGs never left Japan, but fans have patched them into English. They need a patched ROM and an emulator or flashcart, so they stay hidden unless you ask.</p>
-        </section>
+        </details>
 
         <section class="window" aria-labelledby="time-title">
           <h2 class="nameplate" id="time-title">How long you've got</h2>
@@ -101,8 +111,11 @@
           </fieldset>
         </section>
 
-        <section class="window" aria-labelledby="fame-title">
-          <h2 class="nameplate" id="fame-title">How famous should it be?</h2>
+        <details class="window disclosure" id="fame-section" aria-labelledby="fame-title">
+          <summary class="disclosure-summary">
+            <h2 class="disclosure-title" id="fame-title"><span class="disclosure-caret" aria-hidden="true"></span>How famous should it be?</h2>
+            <span class="disclosure-status" id="fame-status">An even mix</span>
+          </summary>
           <div class="fame-slider">
             <label class="sr-only" for="fame-range">How far to lean between hidden gems and crowd-pleasers</label>
             <input type="range" id="fame-range" min="0" max="100" step="10" value="50">
@@ -112,13 +125,16 @@
             </div>
           </div>
           <p class="hint">Leave it in the middle for the usual mix, or slide towards one end to favour household names or deep cuts.</p>
-        </section>
+        </details>
 
-        <section class="window" aria-labelledby="mood-title">
-          <h2 class="nameplate" id="mood-title">In the mood for</h2>
+        <details class="window disclosure" id="mood-section" aria-labelledby="mood-title">
+          <summary class="disclosure-summary">
+            <h2 class="disclosure-title" id="mood-title"><span class="disclosure-caret" aria-hidden="true"></span>In the mood for</h2>
+            <span class="disclosure-status" id="mood-status">None selected</span>
+          </summary>
           <p class="hint">Optional. Handy if you haven't played much, or fancy a change.</p>
           <div id="moods"></div>
-        </section>
+        </details>
 
         <section class="window" id="different-section" aria-labelledby="different-title" hidden>
           <h2 class="nameplate" id="different-title">Up for something new?</h2>
@@ -132,7 +148,11 @@
           </div>
         </section>
 
-        <a class="jump" href="#results">See your picks</a>
+        <a class="jump" href="#results">
+          <span class="jump-kicker">Top pick</span>
+          <span class="jump-title" id="jump-top-pick">&mdash;</span>
+          <span class="jump-action">See picks</span>
+        </a>
       </form>
 
       <section class="results" id="results" aria-labelledby="results-title" tabindex="-1">

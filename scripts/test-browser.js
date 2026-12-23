@@ -90,6 +90,11 @@ test("picker renders recommendations and quick picks in a real browser", () => {
   assert.ok(html.includes("Well-loved starting points"));
   assert.ok(html.includes("Top pick"));
   assert.ok(html.includes("chip-btn"));
+  assert.ok(html.includes('id="more-machines"'));
+  const jumpMatch = html.match(/id="jump-top-pick"[^>]*>([^<]+)</);
+  assert.ok(jumpMatch);
+  assert.ok(jumpMatch[1].trim().length > 0);
+  assert.ok(!/^(?:\u2014|&mdash;)$/.test(jumpMatch[1].trim()));
 });
 
 test("picker restores a shared link in a real browser", () => {

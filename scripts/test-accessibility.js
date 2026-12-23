@@ -9,7 +9,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { bootPage } = require("./dom-stub.js");
+const { bootPage, descendants } = require("./dom-stub.js");
 
 const REPO_ROOT = path.join(__dirname, "..");
 
@@ -98,6 +98,25 @@ function assertRenderedAccessibility(app, pageName) {
     );
   });
 
+  const summaries = document.elements.filter((element) => element.tagName === "SUMMARY");
+  summaries.forEach((summary) => {
+    const name = (summary.childNodes || []).map(accessibleText).join("").replace(/\s+/g, " ").trim();
+    assert.ok(name, pageName + " summary has no accessible name");
+    assert.ok(
+      !/[\u25B6\u25BC]|&#(?:9654|9660|x25b6|x25bc);/i.test(name),
+      pageName + " summary name includes a disclosure glyph: " + name
+    );
+    const carets = descendants(summary, (node) =>
+      node.classList && node.classList.contains("disclosure-caret")
+    );
+    assert.strictEqual(carets.length, 1, pageName + " summary needs one disclosure caret");
+    assert.strictEqual(
+      carets[0].getAttribute("aria-hidden"),
+      "true",
+      pageName + " disclosure caret must be aria-hidden"
+    );
+  });
+
   document.elements.forEach((element) => {
     ["aria-labelledby", "aria-describedby"].forEach((attr) => {
       const value = element.getAttribute(attr);
@@ -175,6 +194,22 @@ test("static pages declare language, title, viewport, one h1, skip link and uniq
 test("rendered picker has unique ids, named controls, valid references and one h1", () => {
   const app = bootPage({ html: "index.html" });
   assertRenderedAccessibility(app, "index.html");
+  const summaries = app.document.elements.filter((element) => element.tagName === "SUMMARY");
+  assert.ok(summaries.length >= 5);
+  ["version-title", "fan-title", "fame-title", "mood-title"].forEach((id) => {
+    const heading = app.document.getElementById(id);
+    assert.ok(heading, "missing optional-section heading " + id);
+    assert.strictEqual(heading.tagName, "H2");
+    assert.ok(accessibleText(heading).trim());
+    assert.ok(heading.parent && heading.parent.tagName === "SUMMARY", id + " should be inside summary");
+    assert.ok(
+      accessibleText(heading.parent).includes(accessibleText(heading).trim()),
+      id + " summary should include its heading text"
+    );
+    const details = heading.closest("details");
+    assert.ok(details, id + " should live in a details section");
+    assert.strictEqual(details.getAttribute("aria-labelledby"), id);
+  });
   const announcer = app.document.getElementById("announcer");
   assert.ok(announcer);
   assert.strictEqual(announcer.getAttribute("aria-live"), "polite");
@@ -187,6 +222,53 @@ test("rendered audit page has unique ids, named controls, valid references and o
   assertRenderedAccessibility(app, "catalogue.html");
   assert.ok(app.document.getElementById("audit-nav").getAttribute("aria-label"));
   assert.ok(app.document.getElementById("audit-summary").textContent.trim());
+});
+
+function relativeLuminance(hex) {
+  const channels = hex.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16) / 255)
+    .map((value) => value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(first, second) {
+  const a = relativeLuminance(first);
+  const b = relativeLuminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+test("theme text tokens meet WCAG AA contrast", () => {
+  const css = fs.readFileSync(path.join(REPO_ROOT, "css", "style.css"), "utf8");
+  const token = (name) => {
+    const match = css.match(new RegExp("--" + name + ":\\s*(#[0-9a-fA-F]{6})"));
+    assert.ok(match, "missing CSS token --" + name);
+    return match[1];
+  };
+  const faint = token("faint");
+  ["win-top", "win-bottom", "night"].forEach((surface) => {
+    const ratio = contrastRatio(faint, token(surface));
+    assert.ok(
+      ratio >= 4.5,
+      "--faint on --" + surface + " has contrast " + ratio.toFixed(2) + ":1 (needs 4.5:1)"
+    );
+  });
+});
+
+test("search suggestions paint above the mobile jump bar", () => {
+  const css = fs.readFileSync(path.join(REPO_ROOT, "css", "style.css"), "utf8");
+  const maxZIndex = (selector) => {
+    const pattern = new RegExp("\\" + selector + "\\s*\\{([^}]*)\\}", "g");
+    let zIndex = null;
+    let match;
+    while ((match = pattern.exec(css))) {
+      const found = match[1].match(/z-index:\s*(\d+)/);
+      if (found) zIndex = Number(found[1]);
+    }
+    return zIndex;
+  };
+  const optionsZ = maxZIndex(".options");
+  const jumpZ = maxZIndex(".jump");
+  assert.ok(optionsZ !== null && jumpZ !== null);
+  assert.ok(optionsZ > jumpZ, "search options z-index must beat the fixed jump bar");
 });
 
 let failures = 0;

@@ -85,8 +85,11 @@
 
     var v = params.get("v");
     if (v) {
+      var seenMoods = new Set();
       state.moods = v.split(",").filter(function (key) {
-        return moods.indexOf(key) !== -1;
+        if (moods.indexOf(key) === -1 || seenMoods.has(key)) return false;
+        seenMoods.add(key);
+        return true;
       });
     }
 

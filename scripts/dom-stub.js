@@ -55,6 +55,7 @@ class Element extends Node {
     this.dataset = {};
     this.listeners = Object.create(null);
     this.hidden = false;
+    this.open = false;
     this.value = "";
     this.checked = false;
     this._classes = new Set();

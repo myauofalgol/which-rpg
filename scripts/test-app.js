@@ -15,6 +15,30 @@ function boot(options) {
   return bootPage(Object.assign({ html: "index.html" }, options || {}));
 }
 
+function singleGameData(overrides) {
+  return {
+    updated: "December 2026",
+    version: "1.0.0",
+    platforms: [{ key: "pc", label: "PC", short: "PC", coverage: "living", era: 1980 }],
+    tags: {},
+    fameLevels: {
+      1: { label: "Deep cut", blurb: "a hidden gem" },
+      2: { label: "Known to RPG fans", blurb: "a favourite" }
+    },
+    reviewLevels: { mixedBelow: 75, floor: 50, mixedLabel: "Mixed reception" },
+    games: [Object.assign({
+      id: "only",
+      title: "Only Game",
+      year: 2020,
+      fame: 2,
+      platforms: ["pc"],
+      hours: 10,
+      tags: [],
+      pitch: "Test game."
+    }, overrides || {})]
+  };
+}
+
 const tests = [];
 function test(name, fn) {
   tests.push({ name, fn });
@@ -34,7 +58,11 @@ test("initial load renders controls, quick picks and default recommendations", (
   assert.strictEqual(document.querySelector("#updated").textContent, app.window.RPG_DATA.updated);
   assert.strictEqual(document.querySelector("#played-list").children.length, 0);
   assert.strictEqual(document.querySelector("#quick-add").children.length, 8);
-  assert.strictEqual(document.querySelector("#machines").children.length, app.window.RPG_DATA.platforms.length);
+  assert.strictEqual(
+    document.querySelector("#machines").children.length +
+      document.querySelector("#retro-machines").children.length,
+    app.window.RPG_DATA.platforms.length
+  );
   assert.strictEqual(document.querySelector("#lengths").children.length, 5);
   assert.strictEqual(document.querySelector("#moods").children.length, 3);
   assert.strictEqual(document.querySelector("#game-options").hidden, true);
@@ -46,7 +74,7 @@ test("initial load renders controls, quick picks and default recommendations", (
 
 test("a shared link fills the form, played list and results", () => {
   const app = boot({
-    hash: "#p=bg3.l,dos2.l&m=pc,ps5&t=long&v=sci-fi&w=70&f=1"
+    hash: "#p=bg3.l,dos2.l&m=pc,ps5&t=long&v=sci-fi&w=70&f=1&o=1"
   });
   const { document } = app;
   const rows = document.querySelector("#played-list").children;
@@ -74,6 +102,11 @@ test("a shared link fills the form, played list and results", () => {
   assert.strictEqual(document.querySelector("#machine-filter").hidden, false);
   assert.strictEqual(document.querySelector("#different-section").hidden, false);
   assert.ok(document.querySelector("#results-summary").textContent.includes("Matched against 2 games"));
+  assert.strictEqual(document.querySelector("#version-status").textContent, "Original releases");
+  assert.strictEqual(document.querySelector("#fan-status").textContent, "Included");
+  assert.strictEqual(document.querySelector("#fame-status").textContent, "Leaning towards crowd-pleasers");
+  assert.strictEqual(document.querySelector("#mood-status").textContent, "1 selected");
+  assert.strictEqual(document.querySelector("#jump-top-pick").textContent, visiblePickTitle(document));
 });
 
 test("search adds games with Enter and click, updating the hash and saved state", () => {
@@ -106,15 +139,23 @@ test("search adds games with Enter and click, updating the hash and saved state"
 });
 
 test("saved state restores on load and Start over clears everything", () => {
-  const app = boot({ storage: { "which-rpg-state": "p=bg3.l&m=pc" } });
+  const app = boot({
+    storage: { "which-rpg-state": "p=bg3.l&m=pc,snes&o=1&f=1&v=story&w=80" }
+  });
   const { document, location, storage } = app;
   assert.strictEqual(document.querySelector("#played-list").children.length, 1);
-  assert.strictEqual(location.hash, "#p=bg3.l&m=pc");
+  assert.strictEqual(location.hash, "#p=bg3.l&m=pc,snes&o=1&f=1&v=story&w=80");
   const machineInputs = inputsWithType(document.querySelector("#machines"), "checkbox");
   assert.deepStrictEqual(
     machineInputs.filter((input) => input.checked).map((input) => input.value),
     ["pc"]
   );
+  assert.strictEqual(document.querySelector("#more-machines").open, true);
+  assert.strictEqual(document.querySelector("#more-machines-status").textContent, "1 selected");
+  assert.strictEqual(document.querySelector("#version-status").textContent, "Original releases");
+  assert.strictEqual(document.querySelector("#fan-status").textContent, "Included");
+  assert.strictEqual(document.querySelector("#fame-status").textContent, "Leaning towards crowd-pleasers");
+  assert.strictEqual(document.querySelector("#mood-status").textContent, "1 selected");
 
   document.querySelector("#reset").click();
   assert.strictEqual(document.querySelector("#played-list").children.length, 0);
@@ -125,6 +166,12 @@ test("saved state restores on load and Start over clears everything", () => {
     resetMachineInputs.filter((input) => input.checked).map((input) => input.value),
     []
   );
+  assert.strictEqual(document.querySelector("#more-machines").open, false);
+  assert.strictEqual(document.querySelector("#more-machines-status").textContent, "Optional");
+  assert.strictEqual(document.querySelector("#version-status").textContent, "Modern editions");
+  assert.strictEqual(document.querySelector("#fan-status").textContent, "Hidden");
+  assert.strictEqual(document.querySelector("#fame-status").textContent, "An even mix");
+  assert.strictEqual(document.querySelector("#mood-status").textContent, "None selected");
   assert.ok(document.querySelector("#results-summary").textContent.includes("Well-loved starting points"));
 });
 
@@ -193,6 +240,11 @@ function visiblePlayedTitle(document, index) {
   return row.children[0].childNodes[0].textContent;
 }
 
+function visiblePickTitle(document) {
+  const title = document.querySelectorAll(".pick-title")[0];
+  return title ? title.childNodes[0].textContent : null;
+}
+
 test("the regional name toggle repaints names, remembers the choice and restores it", () => {
   const app = boot({ hash: "#p=ff-mystic-quest.l" });
   const { document, storage } = app;
@@ -237,6 +289,174 @@ test("the regional name toggle repaints names, remembers the choice and restores
     visiblePlayedTitle(restored.document, 0),
     "Final Fantasy Mystic Quest"
   );
+});
+
+test("optional controls collapse with live summaries and grouped machines", () => {
+  const app = boot();
+  const { document, window } = app;
+  const data = window.RPG_DATA;
+  const commonKeys = ["pc", "steamdeck", "ps5", "ps4", "xsx", "xb1", "switch2", "switch", "mobile"];
+  const commonInputs = inputsWithType(document.querySelector("#machines"), "checkbox");
+  assert.deepStrictEqual(
+    Array.from(commonInputs, (input) => input.value).sort(),
+    commonKeys.slice().sort()
+  );
+  const retroInputs = inputsWithType(document.querySelector("#retro-machines"), "checkbox");
+  assert.deepStrictEqual(
+    Array.from(retroInputs, (input) => input.value).sort(),
+    Array.from(data.platforms, (platform) => platform.key)
+      .filter((key) => !commonKeys.includes(key))
+      .sort()
+  );
+  ["version-section", "fan-section", "fame-section", "mood-section"].forEach((id) => {
+    const details = document.getElementById(id);
+    assert.ok(details);
+    assert.strictEqual(details.tagName, "DETAILS");
+    assert.ok(!details.open);
+  });
+  assert.strictEqual(document.querySelector("#version-status").textContent, "Modern editions");
+  assert.strictEqual(document.querySelector("#fan-status").textContent, "Hidden");
+  assert.strictEqual(document.querySelector("#fame-status").textContent, "An even mix");
+  assert.strictEqual(document.querySelector("#mood-status").textContent, "None selected");
+
+  const more = document.querySelector("#more-machines");
+  const moreStatus = document.querySelector("#more-machines-status");
+  assert.strictEqual(more.open, false);
+  let snesInput = retroInputs.find((input) => input.value === "snes");
+  assert.ok(snesInput && !snesInput.checked);
+  snesInput.checked = true;
+  snesInput.fire("change");
+  assert.strictEqual(more.open, true);
+  assert.strictEqual(moreStatus.textContent, "1 selected");
+  assert.ok(app.location.hash.includes("m=snes"));
+
+  more.open = false;
+  document.querySelectorAll(".name-opt").find((button) => button.dataset.name === "na").click();
+  assert.strictEqual(more.open, false);
+  assert.strictEqual(moreStatus.textContent, "1 selected");
+  snesInput = inputsWithType(document.querySelector("#retro-machines"), "checkbox")
+    .find((input) => input.value === "snes");
+  assert.ok(snesInput.checked);
+  snesInput.checked = false;
+  snesInput.fire("change");
+  assert.strictEqual(moreStatus.textContent, "Optional");
+  assert.ok(!app.location.hash.includes("m=snes"));
+
+  more.open = true;
+  document.querySelectorAll(".name-opt").find((button) => button.dataset.name === "eu").click();
+  assert.strictEqual(more.open, true);
+  assert.strictEqual(moreStatus.textContent, "Optional");
+
+  const retroBoxes = inputsWithType(document.querySelector("#retro-machines"), "checkbox");
+  const snesBox = retroBoxes.find((input) => input.value === "snes");
+  const gbaBox = retroBoxes.find((input) => input.value === "gba");
+  snesBox.checked = true;
+  snesBox.fire("change");
+  gbaBox.checked = true;
+  gbaBox.fire("change");
+  assert.strictEqual(moreStatus.textContent, "2 selected");
+  snesBox.checked = false;
+  snesBox.fire("change");
+  assert.strictEqual(moreStatus.textContent, "1 selected");
+  gbaBox.checked = false;
+  gbaBox.fire("change");
+  assert.strictEqual(moreStatus.textContent, "Optional");
+
+  const originalBox = document.querySelector("#prefer-original");
+  originalBox.checked = true;
+  originalBox.fire("change");
+  assert.strictEqual(document.querySelector("#version-status").textContent, "Original releases");
+  originalBox.checked = false;
+  originalBox.fire("change");
+  assert.strictEqual(document.querySelector("#version-status").textContent, "Modern editions");
+
+  const fanBox = document.querySelector("#fan-toggle");
+  fanBox.checked = true;
+  fanBox.fire("change");
+  assert.strictEqual(document.querySelector("#fan-status").textContent, "Included");
+  fanBox.checked = false;
+  fanBox.fire("change");
+  assert.strictEqual(document.querySelector("#fan-status").textContent, "Hidden");
+
+  const fame = document.querySelector("#fame-range");
+  fame.value = "80";
+  fame.fire("input");
+  assert.strictEqual(document.querySelector("#fame-status").textContent, "Leaning towards crowd-pleasers");
+  fame.value = "20";
+  fame.fire("input");
+  assert.strictEqual(document.querySelector("#fame-status").textContent, "Leaning towards hidden gems");
+  fame.value = "50";
+  fame.fire("input");
+  assert.strictEqual(document.querySelector("#fame-status").textContent, "An even mix");
+
+  const storyInput = inputsWithType(document.querySelector("#moods"), "checkbox")
+    .find((input) => input.value === "story");
+  const sciFiInput = inputsWithType(document.querySelector("#moods"), "checkbox")
+    .find((input) => input.value === "sci-fi");
+  assert.ok(storyInput && sciFiInput);
+  storyInput.checked = true;
+  storyInput.fire("change");
+  assert.strictEqual(document.querySelector("#mood-status").textContent, "1 selected");
+  sciFiInput.checked = true;
+  sciFiInput.fire("change");
+  assert.strictEqual(document.querySelector("#mood-status").textContent, "2 selected");
+  storyInput.checked = false;
+  storyInput.fire("change");
+  assert.strictEqual(document.querySelector("#mood-status").textContent, "1 selected");
+  sciFiInput.checked = false;
+  sciFiInput.fire("change");
+  assert.strictEqual(document.querySelector("#mood-status").textContent, "None selected");
+
+  const jump = document.querySelector(".jump");
+  const topPick = document.querySelector("#jump-top-pick");
+  assert.strictEqual(topPick.textContent, visiblePickTitle(document));
+  document.querySelector("#quick-add").children[0].click();
+  assert.strictEqual(topPick.textContent, visiblePickTitle(document));
+  jump.click();
+  assert.strictEqual(document.activeElement && document.activeElement.id, "results");
+
+  const linked = boot({ hash: "#m=snes" });
+  assert.strictEqual(linked.document.querySelector("#more-machines").open, true);
+  assert.strictEqual(linked.document.querySelector("#more-machines-status").textContent, "1 selected");
+  const linkedSnes = inputsWithType(linked.document.querySelector("#retro-machines"), "checkbox")
+    .find((input) => input.value === "snes");
+  assert.ok(linkedSnes.checked);
+
+  const moved = boot({ hash: "#m=snes" });
+  const movedMore = moved.document.querySelector("#more-machines");
+  assert.strictEqual(movedMore.open, true);
+  movedMore.open = false;
+  moved.location.hash = "#m=gba";
+  moved.fireWindow("hashchange");
+  assert.strictEqual(movedMore.open, true);
+  assert.strictEqual(moved.document.querySelector("#more-machines-status").textContent, "1 selected");
+  const movedGba = inputsWithType(moved.document.querySelector("#retro-machines"), "checkbox")
+    .find((input) => input.value === "gba");
+  assert.ok(movedGba.checked);
+  moved.location.hash = "#";
+  moved.fireWindow("hashchange");
+  assert.strictEqual(movedMore.open, false);
+  assert.strictEqual(moved.document.querySelector("#more-machines-status").textContent, "Optional");
+
+  const renamed = boot({
+    data: singleGameData({
+      id: "renamed",
+      title: "Renamed Game",
+      na: "Renamed NA",
+      eu: "Renamed EU"
+    })
+  });
+  assert.strictEqual(renamed.document.querySelector("#jump-top-pick").textContent, "Renamed EU");
+  assert.strictEqual(visiblePickTitle(renamed.document), "Renamed EU");
+  renamed.document.querySelectorAll(".name-opt").find((button) => button.dataset.name === "na").click();
+  assert.strictEqual(renamed.document.querySelector("#jump-top-pick").textContent, "Renamed NA");
+  assert.strictEqual(visiblePickTitle(renamed.document), "Renamed NA");
+
+  const empty = boot({
+    hash: "#p=only.l",
+    data: singleGameData({ title: "Solo Quest", fame: 1 })
+  });
+  assert.strictEqual(empty.document.querySelector("#jump-top-pick").textContent, "No matches");
 });
 
 let failures = 0;

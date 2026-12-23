@@ -187,6 +187,11 @@ test("machines decode into display order regardless of URL order", () => {
   assert.deepStrictEqual(state.machines, ["pc", "switch", "snes"]);
 });
 
+test("duplicate moods in a link are deduplicated", () => {
+  const state = decode("v=cozy,cozy,sci-fi,cozy");
+  assert.deepStrictEqual(state.moods, ["cozy", "sci-fi"]);
+});
+
 test("fame accepts 0-100 finite numbers and ignores everything else", () => {
   assert.strictEqual(decode("w=0").fame, 0);
   assert.ok(State.hasState(decode("w=0")));
