@@ -37,6 +37,8 @@ test("normalise ignores case, accents, apostrophes and punctuation and collapses
   assert.strictEqual(search.normalise("Yu-Gi-Oh!"), "yu gi oh");
   assert.strictEqual(search.normalise("Baldur's Gate 3"), "baldurs gate 3");
   assert.strictEqual(search.normalise("Lucifer\u2019s Call"), "lucifers call");
+  assert.strictEqual(search.normalise("Lucifer\u2018s Call"), "lucifers call");
+  assert.strictEqual(search.normalise("Lucifer\u02bcs Call"), "lucifers call");
   assert.strictEqual(search.normalise("   "), "");
 });
 
@@ -50,15 +52,31 @@ test("buildIndex includes title, regional names and aliases, deduplicating them"
     })
   ]);
   assert.deepStrictEqual(index[0].hay, [
-    "final fantasy mystic quest",
-    "mystic quest legend",
-    "ffmq"
+    { text: "final fantasy mystic quest", alias: false },
+    { text: "mystic quest legend", alias: false },
+    { text: "ffmq", alias: true }
+  ]);
+});
+
+test("regional display names rank as titles, above aliases", () => {
+  const index = search.buildIndex([
+    game("exact-title", { title: "Alpha" }),
+    game("region-name", { title: "Zebra Game", eu: "Alpha" }),
+    game("alias-game", { title: "Aardvark Game", aka: ["Alpha"] })
+  ]);
+  assert.deepStrictEqual(ids(index, "alpha"), [
+    "exact-title",
+    "region-name",
+    "alias-game"
   ]);
 });
 
 test("names that collide with Object.prototype keys still index", () => {
   const index = search.buildIndex([game("c", { title: "Constructor", aka: ["toString"] })]);
-  assert.deepStrictEqual(index[0].hay, ["constructor", "tostring"]);
+  assert.deepStrictEqual(index[0].hay, [
+    { text: "constructor", alias: false },
+    { text: "tostring", alias: true }
+  ]);
   assert.deepStrictEqual(ids(index, "constructor"), ["c"]);
   assert.deepStrictEqual(ids(index, "toString"), ["c"]);
 });

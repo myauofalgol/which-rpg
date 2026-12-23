@@ -139,7 +139,7 @@ The catalogue is checked automatically before deploy by `scripts/validate-catalo
 node scripts/validate-catalogue.js
 ```
 
-It checks required fields, duplicate or badly formed IDs, unknown or unused platforms and tags, invalid review scores and review/fame level settings, the `updated` format, broken or looping `of`/`preferred` links (including `preferred` targets that do not point back), matching `series` on editions, `home` platforms missing from `platforms` or repeated, duplicate or unsearchable aliases, and `deck` ratings without `pc` or the `steamdeck` platform definition. The validator's rules are covered by a small test script:
+It checks required fields, duplicate or badly formed IDs, unknown or unused platforms and tags, invalid review scores and review/fame level settings, the `updated` format, broken or looping `of`/`preferred` links (including `preferred` targets that do not point back), matching `series` on editions, `home` platforms missing from `platforms` or repeated, duplicate or unsearchable aliases, unsearchable regional names, and `deck` ratings without `pc` or the `steamdeck` platform definition. The validator's rules are covered by a small test script:
 
 ```bash
 node scripts/test-validator.js

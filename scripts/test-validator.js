@@ -217,6 +217,18 @@ const cases = [
     expected: "Could not load js/games.js:"
   },
   {
+    name: "unloadable search.js",
+    searchSource: () => "module.exports = {\n",
+    source: () => "window.RPG_DATA = null;\n",
+    expected: "Could not load js/search.js:"
+  },
+  {
+    name: "search.js without normalise export",
+    searchSource: () => "module.exports = {};\n",
+    source: () => "window.RPG_DATA = null;\n",
+    expected: "Could not load js/search.js:"
+  },
+  {
     name: "empty updated month",
     mutate: (data) => { data.updated = ""; },
     expected: "data.updated must be a non-empty string."
@@ -415,6 +427,16 @@ const cases = [
     expected: "base: eu must be a non-empty string."
   },
   {
+    name: "na name without searchable characters",
+    mutate: (data) => { data.games[0].na = "!!!"; },
+    expected: 'base: na "!!!" has no searchable characters.'
+  },
+  {
+    name: "eu name without searchable characters",
+    mutate: (data) => { data.games[0].eu = "!!!"; },
+    expected: 'base: eu "!!!" has no searchable characters.'
+  },
+  {
     name: "empty of link",
     mutate: (data) => { data.games[1].of = ""; },
     expected: "remaster: of must be a non-empty string."
@@ -482,6 +504,13 @@ const cases = [
   {
     name: "duplicate alias ignores curly apostrophes",
     mutate: (data) => { data.games[0].aka = ["lucifer\u2019s call", "lucifers call"]; },
+    expected: 'base: duplicate alias "lucifers call".'
+  },
+  {
+    name: "duplicate alias ignores left curly and modifier apostrophes",
+    mutate: (data) => {
+      data.games[0].aka = ["lucifer\u2018s call", "lucifers call", "lucifer\u02bcs call"];
+    },
     expected: 'base: duplicate alias "lucifers call".'
   },
   {
@@ -713,9 +742,12 @@ try {
   const tempGames = path.join(tempJs, "games.js");
   const tempSearch = path.join(tempJs, "search.js");
   fs.writeFileSync(tempValidator, validatorSource);
-  fs.writeFileSync(tempSearch, searchSource);
 
   for (const testCase of cases) {
+    fs.writeFileSync(
+      tempSearch,
+      testCase.searchSource ? testCase.searchSource() : searchSource
+    );
     if (testCase.source) {
       fs.writeFileSync(tempGames, testCase.source());
     } else {

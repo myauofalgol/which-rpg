@@ -8,7 +8,16 @@
 
 const path = require("path");
 
-const search = require(path.join(__dirname, "..", "js", "search.js"));
+let search;
+try {
+  search = require(path.join(__dirname, "..", "js", "search.js"));
+  if (!search || typeof search.normalise !== "function") {
+    throw new Error("missing normalise export");
+  }
+} catch (error) {
+  console.error(`Could not load js/search.js: ${error.message}`);
+  process.exit(1);
+}
 
 const errors = [];
 
@@ -184,11 +193,19 @@ if (!Array.isArray(data.games) || data.games.length === 0) {
     if (game.note !== undefined && !isNonEmptyString(game.note)) {
       fail(`${where}: note must be a non-empty string.`);
     }
-    if (game.na !== undefined && !isNonEmptyString(game.na)) {
-      fail(`${where}: na must be a non-empty string.`);
+    if (game.na !== undefined) {
+      if (!isNonEmptyString(game.na)) {
+        fail(`${where}: na must be a non-empty string.`);
+      } else if (!search.normalise(game.na)) {
+        fail(`${where}: na "${game.na}" has no searchable characters.`);
+      }
     }
-    if (game.eu !== undefined && !isNonEmptyString(game.eu)) {
-      fail(`${where}: eu must be a non-empty string.`);
+    if (game.eu !== undefined) {
+      if (!isNonEmptyString(game.eu)) {
+        fail(`${where}: eu must be a non-empty string.`);
+      } else if (!search.normalise(game.eu)) {
+        fail(`${where}: eu "${game.eu}" has no searchable characters.`);
+      }
     }
     if (game.of !== undefined && !isNonEmptyString(game.of)) {
       fail(`${where}: of must be a non-empty string.`);
