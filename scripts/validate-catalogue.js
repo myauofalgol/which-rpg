@@ -8,6 +8,8 @@
 
 const path = require("path");
 
+const search = require(path.join(__dirname, "..", "js", "search.js"));
+
 const errors = [];
 
 function fail(message) {
@@ -234,8 +236,21 @@ if (!Array.isArray(data.games) || data.games.length === 0) {
       if (!Array.isArray(game.aka) || game.aka.length === 0) {
         fail(`${where}: aka must be a non-empty array.`);
       } else {
+        const seen = new Set();
         game.aka.forEach((alias) => {
-          if (!isNonEmptyString(alias)) fail(`${where}: aka entries must be non-empty strings.`);
+          if (!isNonEmptyString(alias)) {
+            fail(`${where}: aka entries must be non-empty strings.`);
+            return;
+          }
+          const key = search.normalise(alias);
+          if (!key) {
+            fail(`${where}: alias "${alias}" has no searchable characters.`);
+            return;
+          }
+          if (seen.has(key)) {
+            fail(`${where}: duplicate alias "${alias}".`);
+          }
+          seen.add(key);
         });
       }
     }

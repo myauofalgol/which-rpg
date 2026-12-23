@@ -7,6 +7,7 @@
 
   const DATA = window.RPG_DATA;
   const Engine = window.RPGRecommend;
+  const Search = window.RPGSearch;
   const index = Engine.buildIndex(DATA);
   const byId = index.byId;
 
@@ -160,10 +161,6 @@
     return items.slice(0, -1).join(", ") + ", and " + items[items.length - 1];
   }
 
-  function norm(s) {
-    return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  }
-
   function shortName(key) { return platformByKey[key] ? platformByKey[key].short : key; }
 
   let announceTimer = null;
@@ -284,35 +281,11 @@
   let matches = [];
   let active = -1;
 
-  const searchIndex = DATA.games.map((g) => ({
-    game: g,
-    hay: [norm(g.title)].concat((g.aka || []).map(norm))
-  }));
+  const searchIndex = Search.buildIndex(DATA.games);
 
   function findGames(query) {
-    const q = norm(query);
-    if (!q) return [];
-    const words = q.split(" ");
     const taken = new Set(state.played.map((p) => p.id));
-    const found = [];
-    searchIndex.forEach(({ game, hay }) => {
-      if (taken.has(game.id)) return;
-      let best = Infinity;
-      hay.forEach((h, i) => {
-        let rank;
-        if (h === q) rank = 0;
-        else if (h.startsWith(q)) rank = 1;
-        else if ((" " + h).includes(" " + q)) rank = 2;
-        else if (h.includes(q)) rank = 3;
-        else if (words.length > 1 && words.every((w) => h.includes(w))) rank = 4;
-        else return;
-        if (i > 0) rank += 0.5; // aliases rank just below title matches
-        best = Math.min(best, rank);
-      });
-      if (best < Infinity) found.push({ game: game, rank: best });
-    });
-    found.sort((a, b) => a.rank - b.rank || a.game.title.localeCompare(b.game.title));
-    return found.slice(0, 10).map((f) => f.game);
+    return Search.findGames(searchIndex, query, taken);
   }
 
   function openOptions() {
@@ -330,7 +303,7 @@
   function renderOptions() {
     const q = search.value;
     listbox.textContent = "";
-    if (!norm(q)) { matches = []; closeOptions(); return; }
+    if (!Search.normalise(q)) { matches = []; closeOptions(); return; }
     matches = findGames(q);
     if (!matches.length) {
       listbox.append(el("li", { class: "option is-empty", role: "option", "aria-disabled": "true",
@@ -370,7 +343,7 @@
   }
 
   search.addEventListener("input", () => { active = 0; renderOptions(); });
-  search.addEventListener("focus", () => { if (norm(search.value)) renderOptions(); });
+  search.addEventListener("focus", () => { if (Search.normalise(search.value)) renderOptions(); });
   search.addEventListener("blur", () => setTimeout(closeOptions, 120));
   search.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

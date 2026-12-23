@@ -23,12 +23,14 @@ which-rpg/
 ├── js/
 │   ├── games.js        the catalogue: games, platforms, hours, tags, and the version
 │   ├── recommend.js    the scoring engine (no DOM, so it runs in Node too)
+│   ├── search.js       the played-game search index and matcher
 │   ├── catalogue.js    renders the audit page
 │   └── app.js          wires the page up and keeps state in the URL
 └── scripts/
     ├── validate-catalogue.js checks the catalogue's data before deploy
     ├── test-validator.js     tests the validator's own rules
-    └── test-recommend.js     tests the ranking engine
+    ├── test-recommend.js     tests the ranking engine
+    └── test-search.js        tests the search matcher
 ```
 
 The split is deliberate. `games.js` is the file you'll edit most, so it sits on its own; `recommend.js` has no knowledge of the page, which means you can test the maths in isolation; and `app.js` only deals with rendering and events.
@@ -120,7 +122,7 @@ A few rules of thumb:
 - **`review`** is an optional critic score for this edition, e.g. `review: { score: 58, source: "Metacritic" }`. Use a 0-100 score from the first applicable source in "Where review scores come from". A score below the `mixedBelow` cut-off in `reviewLevels` (75 by default) gets a ranking penalty and a "Mixed reception" chip; the exact score and source are shown on the card. Unrated games stay neutral, so retro and obscure titles are not punished for lacking a score. Keep it separate from `fame`: popularity and critical reception are different things.
 - **`tags`** should come from the `tags` object near the top of the file. Five to eight tags per game works well; too few and the game rarely matches anything, too many and it matches everything a little.
 - **`series`** is optional but worth setting for sequels, so they get grouped sensibly.
-- **`aka`** is an optional list of search aliases, which is how "bg3" finds Baldur's Gate 3 and "ff7" finds every Final Fantasy VII.
+- **`aka`** is an optional list of search aliases, which is how "bg3" finds Baldur's Gate 3 and "ff7" finds every Final Fantasy VII. Regional display names in `na`/`eu` are searched automatically, and matching ignores case, accents, apostrophes and punctuation.
 - **`na`/`eu`** is an optional display name for the footer's region toggle, for the handful of games renamed between regions (like Soleil and Crusader of Centy); those games get a small gold ⇄ marker wherever they're listed, with the other name in its tooltip.
 - **`note`** is an optional line shown under the platforms, handy for things like "Xbox via backward compatibility".
 - **`fan`** marks a version that never had an official English release and is played via an English fan translation patch — usually a Japan-only game, but occasionally one version of a game, as with Seiken Densetsu 3, Final Fantasy II, III and V, Dragon Quest V and VI, and Mother. These are hidden behind the picker's "Fan translations" toggle — they need a patched ROM and an emulator or flashcart — and carry a chip on the audit page. Keep the original machine in `platforms` and spell the situation out in `note`.
@@ -137,7 +139,7 @@ The catalogue is checked automatically before deploy by `scripts/validate-catalo
 node scripts/validate-catalogue.js
 ```
 
-It checks required fields, duplicate or badly formed IDs, unknown or unused platforms and tags, invalid review scores and review/fame level settings, the `updated` format, broken or looping `of`/`preferred` links (including `preferred` targets that do not point back), matching `series` on editions, `home` platforms missing from `platforms` or repeated, and `deck` ratings without `pc` or the `steamdeck` platform definition. The validator's rules are covered by a small test script:
+It checks required fields, duplicate or badly formed IDs, unknown or unused platforms and tags, invalid review scores and review/fame level settings, the `updated` format, broken or looping `of`/`preferred` links (including `preferred` targets that do not point back), matching `series` on editions, `home` platforms missing from `platforms` or repeated, duplicate or unsearchable aliases, and `deck` ratings without `pc` or the `steamdeck` platform definition. The validator's rules are covered by a small test script:
 
 ```bash
 node scripts/test-validator.js
@@ -147,6 +149,12 @@ The ranking engine in `recommend.js` has its own test suite, using synthetic cat
 
 ```bash
 node scripts/test-recommend.js
+```
+
+The search box in `search.js` has its own test suite too:
+
+```bash
+node scripts/test-search.js
 ```
 
 ## Sharing picks

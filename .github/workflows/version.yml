@@ -55,6 +55,9 @@ jobs:
       - name: Test the recommendation engine
         run: node scripts/test-recommend.js
 
+      - name: Test the search index
+        run: node scripts/test-search.js
+
       - name: Bump the patch version and commit it
         run: |
           set -euo pipefail

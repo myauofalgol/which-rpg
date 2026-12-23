@@ -15,6 +15,7 @@ const util = require("util");
 const { spawnSync } = require("child_process");
 
 const validatorSource = fs.readFileSync(path.join(__dirname, "validate-catalogue.js"), "utf8");
+const searchSource = fs.readFileSync(path.join(__dirname, "..", "js", "search.js"), "utf8");
 
 let failures = 0;
 let tempRoot = null;
@@ -469,6 +470,31 @@ const cases = [
     expected: "base: aka entries must be non-empty strings."
   },
   {
+    name: "duplicate alias in a game",
+    mutate: (data) => { data.games[0].aka = ["base", "Base!"]; },
+    expected: 'base: duplicate alias "Base!".'
+  },
+  {
+    name: "duplicate alias ignores straight apostrophes",
+    mutate: (data) => { data.games[0].aka = ["baldur's gate", "baldurs gate"]; },
+    expected: 'base: duplicate alias "baldurs gate".'
+  },
+  {
+    name: "duplicate alias ignores curly apostrophes",
+    mutate: (data) => { data.games[0].aka = ["lucifer\u2019s call", "lucifers call"]; },
+    expected: 'base: duplicate alias "lucifers call".'
+  },
+  {
+    name: "duplicate alias ignores accents",
+    mutate: (data) => { data.games[0].aka = ["pok\u00e9mon quest", "pokemon quest"]; },
+    expected: 'base: duplicate alias "pokemon quest".'
+  },
+  {
+    name: "alias without searchable characters",
+    mutate: (data) => { data.games[0].aka = ["!!!"]; },
+    expected: 'base: alias "!!!" has no searchable characters.'
+  },
+  {
     name: "empty home list",
     mutate: (data) => { data.games[0].home = []; },
     expected: "base: home must be a non-empty array."
@@ -655,6 +681,7 @@ const cases = [
         platforms: ["pc"],
         hours: 1,
         tags: ["plain"],
+        aka: ["boundary low", "low alias"],
         pitch: "Boundary low."
       });
       data.games.push({
@@ -684,7 +711,9 @@ try {
   fs.mkdirSync(tempJs);
   const tempValidator = path.join(tempScripts, "validate-catalogue.js");
   const tempGames = path.join(tempJs, "games.js");
+  const tempSearch = path.join(tempJs, "search.js");
   fs.writeFileSync(tempValidator, validatorSource);
+  fs.writeFileSync(tempSearch, searchSource);
 
   for (const testCase of cases) {
     if (testCase.source) {

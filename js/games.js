@@ -1518,7 +1518,7 @@ window.RPG_DATA = {
       tags: ["action", "party", "loot", "builds", "retro"], aka: ["x-men"],
       pitch: "The sequel opens up the roster and the power fantasy, with Apocalypse to stop." },
     { id: "falsebound", title: "Yu-Gi-Oh! The Falsebound Kingdom", year: 2002, fame: 1, platforms: ["gamecube"], hours: 20,
-      tags: ["tactics", "party", "fantasy", "retro"], aka: ["yu-gi-oh", "yu gi oh"],
+      tags: ["tactics", "party", "fantasy", "retro"], aka: ["yu-gi-oh"],
       pitch: "Yu-Gi-Oh as a strategy RPG: command monster armies in real-time battles across the show's world." },
     { id: "custom-robo", title: "Custom Robo", year: 2004, fame: 1, platforms: ["gamecube"], hours: 12,
       tags: ["action", "solo", "sci-fi", "story", "builds", "retro"],
@@ -4376,7 +4376,7 @@ window.RPG_DATA = {
       fan: true, note: "Japan-only; play it via the English patch (v1.1, September 2026) by ExxistanceDC and a team. It needs an emulator, ODE or CD-R.",
       pitch: "Sega's self-parody RPG and game-development sim, where you run the company's last hope against an evil conglomerate." },
     { id: "rent-a-hero-no-1", title: "Rent-A-Hero No.1: Hero for Hire", year: 2000, fame: 1, series: "rent-a-hero", platforms: ["dreamcast"], hours: 20,
-      tags: ["action", "solo", "jrpg", "modern", "humour", "exploration"], aka: ["rent a hero no 1", "rent-a-hero no.1"],
+      tags: ["action", "solo", "jrpg", "modern", "humour", "exploration"], aka: ["rent-a-hero no.1"],
       fan: true, note: "Japan-only; play it via the Rent-A-Modders English patch (v1.0, 2023) for Dreamcast, so it needs an emulator, ODE or CD-R. The Xbox port's English localization only exists as an incomplete leaked prototype.",
       pitch: "Sega's 3D remake of Rent-A-Hero: a comedy action RPG about odd jobs, city errands and a hero for hire, with Spikeout-style brawling." },
 
